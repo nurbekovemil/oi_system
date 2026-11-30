@@ -16,7 +16,6 @@ import {
   Button,
   Popover,
 } from "antd";
-import Meta from "antd/lib/card/Meta";
 import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import logo from "../../assets/images/kse_img.png";
@@ -74,7 +73,7 @@ const Receipt = () => {
       <Col span={24}>
         <Card
           bordered={false}
-          className="criclebox mb-24"
+          className="criclebox mb-24 report-view-card"
           title={<Title level={4}>Квитанция</Title>}
           extra={
             <Button
@@ -96,23 +95,16 @@ const Receipt = () => {
             </Col>
           )}
           {isSuccess && (
-            <Row
-              gutter={[0, 16]}
-              ref={printContentRef}
-              align={"stretch"}
-              style={{ height: "1200px" }}
-            >
+            // Лист шириной A4, как у просмотра отчёта
+            <div ref={printContentRef} className="report-sheet receipt-sheet">
+            <Row gutter={[0, 32]}>
               <Col span={24}>
-                <Meta
-                  avatar={<img src={logo} />}
-                  style={{ marginLeft: "50px", marginRight: "50px" }}
-                ></Meta>
+                <img src={logo} alt="" className="receipt-letterhead" />
               </Col>
               <Col span={24}>
                 <div
                   style={{
                     fontFamily: "Arial,Helvetica,sans-serif",
-                    marginLeft: "50px",
                   }}
                 >
                   <div style={{ fontSize: "14pt" }}>
@@ -132,13 +124,12 @@ const Receipt = () => {
                   style={{
                     flexDirection: "column",
                     border: "2px solid grey",
-                    marginLeft: "50px",
                     padding: "10px",
                     color: "grey",
                     display: "flex",
                     fontFamily: "Andale Mono monospace",
                     overflowWrap: "break-word",
-                    width: "40%",
+                    width: "60%",
                   }}
                 >
                   <span data-v-5b637425="">
@@ -151,6 +142,7 @@ const Receipt = () => {
                 </div>
               </Col>
             </Row>
+            </div>
           )}
         </Card>
       </Col>

@@ -17,8 +17,9 @@ import {
 } from "@ant-design/icons";
 import { useUpdateReportMutation } from "../../store/services/report-service";
 import { debounce } from "../../hooks/useDebounce";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
+import { collectTemplateDefaults, hasFilledValues } from "../../utils/reportContent";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -31,11 +32,13 @@ const ListingModalForm = ({
   label,
   reportId,
   updData,
+  parentForm,
+  onSave,
   formType,
 }) => {
   const [form] = Form.useForm();
   const onOk = () => {
-    form.submit();
+    // Поля сохраняются автоматически при вводе, здесь только закрываем
     onCancel();
   };
   // через класс или id не работает стили так как шаблон стили загружает динамически
@@ -55,23 +58,47 @@ const ListingModalForm = ({
       });
     }
   };
+  // перерисовка для режима просмотра (значения читаются через form.getFieldValue)
+  const [, forceRender] = useState(0);
+
+  // При открытии берём актуальные данные из родительской формы,
+  // а не устаревший проп, вычисленный при последнем рендере родителя
   useEffect(() => {
-    if (updData) {
-      form.setFieldsValue(updData);
+    if (!open) return;
+    const data = parentForm ? parentForm.getFieldValue(name) : updData;
+    if (data) {
+      form.setFieldsValue(data);
+      forceRender((n) => n + 1);
     }
-  }, [updData]);
+  }, [open]);
 
   const [updateReport, {}] = useUpdateReportMutation();
+  const templateDefaults = useMemo(() => collectTemplateDefaults(template), [template]);
 
+  // Отправляем все значения формы, а не только последнее изменённое поле:
+  // иначе при быстром переходе между полями debounce терял предыдущие правки
   const updateField = (content, allvalues) => {
-    const contentProperty = Object.keys(content)[0];
-
-    updateReport({
-      reportId,
-      content: { [name]: { [contentProperty]: allvalues[contentProperty] } },
-      field: Object.keys(content)[0],
-    });
+    // Пользователь всё стёр (остались только пустые поля и значения по умолчанию
+    // вроде «Сальдо на») — удаляем приложение из отчёта целиком,
+    // иначе оно считается заполненным и публикуется пустым
+    const isEmpty = !hasFilledValues(allvalues, templateDefaults);
+    if (parentForm) {
+      parentForm.setFieldsValue({
+        [name]: isEmpty
+          ? undefined
+          : { ...(parentForm.getFieldValue(name) || {}), ...allvalues },
+      });
+    }
+    // 'deleted' — сервер (mergeObjects) удаляет ключ из content
+    const patch = { [name]: isEmpty ? "deleted" : allvalues };
+    // через родителя — общий статус «Сохранено» и уведомление об ошибке
+    if (onSave) {
+      onSave(patch);
+    } else {
+      updateReport({ reportId, content: patch });
+    }
   };
+  const debouncedUpdateField = useMemo(() => debounce(updateField, 1000), [reportId, name]);
 
   const printContentRef = useRef();
   const printHandler = useReactToPrint({
@@ -114,7 +141,7 @@ const ListingModalForm = ({
           form={form}
           layout="vertical"
           name={name}
-          onValuesChange={debounce(updateField, 1000)}
+          onValuesChange={debouncedUpdateField}
         >
           <Row>
             {template.map(

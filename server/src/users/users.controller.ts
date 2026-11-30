@@ -40,8 +40,12 @@ export class UsersController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: number) {
-    return this.usersService.findUserByPk(id);
+  async findOne(@Param('id') id: number) {
+    const user = await this.usersService.findUserByPk(id);
+    if (!user) return user;
+    // Хэш пароля наружу не отдаём
+    const { password, ...rest } = user.toJSON() as any;
+    return rest;
   }
 
   @Get('temp/:form_type')

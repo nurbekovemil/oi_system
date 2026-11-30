@@ -21,6 +21,7 @@ import CompanyView from "./pages/private/companies/View";
 import "antd/dist/antd.css";
 import "./assets/styles/main.css";
 import "./assets/styles/responsive.css";
+import "./assets/styles/theme.css";
 
 import Reports from "./pages/private/reports/index";
 import ReportForm from "./pages/private/reports/Form";

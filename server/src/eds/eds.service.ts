@@ -107,6 +107,7 @@ export class EdsService {
   }
 
   async signRutoken({ userId, companyId, roles }, { hash, reportId, cert }) {
+    await this.assertCertOwner(userId, cert);
     if (await this.isAdmin(roles)) {
       return this.ReceiptsService.createReceipt({
         reportId,
@@ -141,6 +142,7 @@ export class EdsService {
         );
       }
     }
+    await this.assertCertOwner(userId, cert);
     const hash = signature;
     const certPayload = { ...(cert || {}), tokenKind };
     if (await this.isAdmin(roles)) {
@@ -152,6 +154,37 @@ export class EdsService {
       });
     }
     return this.signReport(2, reportId, certPayload, hash, userId, companyId);
+  }
+
+  private digits(value: unknown) {
+    return String(value ?? '').replace(/\D/g, '');
+  }
+
+  // Подписывать токеном можно только своим сертификатом: ПИН в сертификате
+  // должен совпасть с ПИН вошедшего пользователя. Иначе сотрудник биржи мог
+  // принять отчёт (создать квитанцию) чужим токеном, а эмитент — подписать
+  // отчёт за другого человека.
+  // Рутокен кладёт ПИН в INN, JaCarta/EnoToken — в personIdnp (а в INN у них
+  // ИНН организации, который с ПИН человека не совпадёт).
+  private async assertCertOwner(userId: number, cert) {
+    const user = await this.UsersService.findUserByPk(userId);
+    const userInn = this.digits(user?.inn);
+    if (!userInn) {
+      throw new HttpException(
+        'В профиле пользователя не указан ПИН — подпись токеном невозможна',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const certInns = [cert?.personIdnp, cert?.INN]
+      .map((value) => this.digits(value))
+      .filter(Boolean);
+    if (!certInns.includes(userInn)) {
+      const owner = cert?.commonName ? ` (${cert.commonName})` : '';
+      throw new HttpException(
+        `Сертификат на токене принадлежит другому человеку${owner}. Подпишите своим токеном.`,
+        HttpStatus.FORBIDDEN,
+      );
+    }
   }
 
   private async isAdmin(roles) {

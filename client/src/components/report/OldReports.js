@@ -8,7 +8,7 @@ import {
 import { useGetOldReportsQuery } from "../../store/services/report-service";
 
 import { useState } from "react";
-const { Title, Text } = Typography;
+const { Title } = Typography;
 
 const StatusTag = ({ type, title }) => {
   const statusToTag = {
@@ -28,10 +28,14 @@ const StatusTag = ({ type, title }) => {
 
 const columns = [
   {
-    title: "Документ",
+    title: "Тип документа",
+    dataIndex: "type",
+    key: "type",
+  },
+  {
+    title: "Компания",
     dataIndex: "report",
     key: "report",
-    width: "10%",
   },
   {
     title: "Дата отправки / принятия",
@@ -76,43 +80,50 @@ function OldReports() {
     isSuccessReports &&
     dataReports.map((report) => ({
       key: report.id,
+      // Первая колонка: иконка + тип документа ссылкой на документ
+      type: (
+        <Avatar.Group>
+          <Avatar
+            className="shape-avatar"
+            shape="square"
+            size={40}
+            style={{
+              backgroundColor: "#57b6c0",
+            }}
+            icon={<FileTextOutlined />}
+          ></Avatar>
+          <div className="avatar-info" title={report.typedoc}>
+            {report.type == 1 ? (
+              <Title
+                level={5}
+                type="link"
+                style={{ color: "#1890ff", cursor: "pointer" }}
+                onClick={() => listingView(report)}
+              >
+                {report.typedoc}
+              </Title>
+            ) : (
+              <Title level={5}>
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={`http://www.kse.kg/${
+                    report.type == 2
+                      ? `files/BusinessReports/${report.linkkse}`
+                      : `ru/RussianAllNewsBlog/${report.linkkse}`
+                  }`}
+                >
+                  {report.typedoc}
+                </a>
+              </Title>
+            )}
+          </div>
+        </Avatar.Group>
+      ),
       report: (
-        <>
-          <Avatar.Group>
-            <Avatar
-              className="shape-avatar"
-              shape="square"
-              size={40}
-              style={{
-                backgroundColor: "#57b6c0",
-              }}
-              icon={<FileTextOutlined />}
-            ></Avatar>
-            <div className="avatar-info">
-                {
-                  report.type == 1 ? <Title level={5} type="link" style={{color:'#1890ff', cursor: 'pointer'}} onClick={() => listingView(report)}>{report.company_name}</Title> : 
-                  <Title level={5}>
-                  <a
-                    target="_blank"
-                    href={`http://www.kse.kg/${
-                      report.type == 2
-                        ? `files/BusinessReports/${report.linkkse}`
-                        : `ru/RussianAllNewsBlog/${report.linkkse}`
-                    }`}
-                  >
-                    {report.company_name}
-                  </a>
-                  </Title>
-                } 
-              
-              <Text type="secondary">
-                {report.typedoc.length > 35
-                  ? report.typedoc.slice(0, 35) + "..."
-                  : report.typedoc}
-              </Text>
-            </div>
-          </Avatar.Group>
-        </>
+        <div className="report-company-cell" title={report.company_name}>
+          {report.company_name}
+        </div>
       ),
       date: (
         <>
@@ -160,6 +171,7 @@ function OldReports() {
             columns={columns}
             dataSource={reports}
             className="ant-border-space"
+            tableLayout="fixed"
           />
           
         

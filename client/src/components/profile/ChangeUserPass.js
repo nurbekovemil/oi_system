@@ -25,7 +25,7 @@ const ChangeUserPass = ({ btnStyle, user, title, description }) => {
   return (
     <Card
       bordered={false}
-      className="criclebox mt-16"
+      className="criclebox"
       title={<Title level={5}>{title}</Title>}
     >
       <Form

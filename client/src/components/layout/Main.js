@@ -67,18 +67,18 @@ function Main({ children }) {
         onClose={() => setVisible(false)}
         open={visible}
         key={placement === "right" ? "left" : "right"}
-        width={250}
+        width={360}
         className="drawer-sidebar"
       >
         <Layout className="layout-dashboard">
           <Sider
             trigger={null}
-            width={250}
+            width={360}
             theme="light"
             className={`sider-primary ant-layout-sider-primary ${
               sidenavType === "#fff" ? "active-route" : ""
             }`}
-            style={{ background: sidenavType }}
+    
           >
             <Sidenav color={sidenavColor} />
           </Sider>
@@ -88,12 +88,12 @@ function Main({ children }) {
         breakpoint="lg"
         collapsedWidth="0"
         trigger={null}
-        width={250}
+        width={360}
         theme="light"
         className={`sider-primary ant-layout-sider-primary ${
           sidenavType === "#fff" ? "active-route" : ""
         }`}
-        style={{ background: sidenavType }}
+
       >
         <Sidenav color={sidenavColor} />
       </Sider>

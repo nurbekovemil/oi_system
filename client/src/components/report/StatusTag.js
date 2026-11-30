@@ -18,7 +18,7 @@ export const StatusTag = ({ type, title }) => {
   const tagData = statusToTag[type] || { icon: null, color: "default" };
 
   return (
-    <Tag icon={tagData.icon} color={tagData.color} style={{ width: "100px" }}>
+    <Tag icon={tagData.icon} color={tagData.color} style={{ minWidth: "100px" }}>
       {title}
     </Tag>
   );

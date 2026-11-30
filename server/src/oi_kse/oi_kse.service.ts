@@ -4,6 +4,10 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { OiKse } from './entities/oi_kse.entity';
 import { Report } from 'src/reports/entities/report.entity';
 import sequelize from 'sequelize';
+import {
+  collectTemplateDefaults,
+  hasFilledValues,
+} from 'src/reports/utils/report-content';
 
 @Injectable()
 export class OiKseService {
@@ -138,6 +142,14 @@ export class OiKseService {
       return [];
     }
     if (typeString == 'oi') {
+      // значения по умолчанию шаблонов листинговых отчётов («Сальдо на» и т.п.)
+      const defaultsByTempId: Record<number, Record<string, string>> = {};
+      for (const { typeId, type } of reports) {
+        if (typeId == 2 && !(type.tempId in defaultsByTempId)) {
+          const tpl = await this.reportsService.getReportTemplate(type.tempId);
+          defaultsByTempId[type.tempId] = collectTemplateDefaults(tpl?.template);
+        }
+      }
       data = reports.map(
         ({ content, typeId, type, id, confirm_date, company }) => {
           // typeId == 2 - Листинговый отчет
@@ -147,7 +159,11 @@ export class OiKseService {
             for (const key in content) {
               // attachment_2_1 - Листинг отчет Приложение 2-1
               if (key == 'attachment_2_1') {
-                if (typeof content[key] == 'object') {
+                // публикуем только если пользователь реально что-то заполнил,
+                // а не пустые поля / значения по умолчанию
+                if (
+                  hasFilledValues(content[key], defaultsByTempId[type.tempId])
+                ) {
                   let url = `${client_host}/report/${key}/${typeId}/${type.tempId}/${id}`;
                   contentData = { label: 'Приложение 2-1', url };
                 }

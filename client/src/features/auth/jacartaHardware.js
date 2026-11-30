@@ -72,9 +72,9 @@ function stripCertMeta(parsed) {
   return copy;
 }
 
-function pickSubjectIssuer(parsed) {
+function pickSubjectIssuer(parsed, depth = 0) {
   if (!parsed || typeof parsed !== "object") {
-    return { subject: parsed, issuer: "" };
+    return { subject: parsed, issuer: "", found: false };
   }
   const nested = firstProp(parsed, ["Data", "data", "certificate", "certInfo", "info"]);
   const subject = firstProp(parsed, [
@@ -92,13 +92,23 @@ function pickSubjectIssuer(parsed) {
     "IssuerName",
     "issuerDN",
   ]);
-  if (subject == null && nested && typeof nested === "object" && nested !== parsed) {
-    return pickSubjectIssuer(nested);
+  if (
+    subject == null &&
+    depth < 4 &&
+    nested &&
+    typeof nested === "object" &&
+    nested !== parsed
+  ) {
+    return pickSubjectIssuer(nested, depth + 1);
   }
-  return { subject: subject ?? stripCertMeta(parsed), issuer: issuer ?? "" };
+  return {
+    subject: subject ?? stripCertMeta(parsed),
+    issuer: issuer ?? "",
+    found: subject != null,
+  };
 }
 
-function attrsFromName(name) {
+function attrsFromName(name, depth = 0) {
   if (name == null || name === "") return {};
   if (typeof name === "string") return dnToAttrs(name);
   if (Array.isArray(name)) {
@@ -113,8 +123,9 @@ function attrsFromName(name) {
     return acc;
   }
   if (typeof name === "object") {
-    const { subject } = pickSubjectIssuer(name);
-    if (subject && subject !== name) return attrsFromName(subject);
+    if (depth > 4) return flatten(stripCertMeta(name));
+    const { subject, found } = pickSubjectIssuer(name);
+    if (found && subject && subject !== name) return attrsFromName(subject, depth + 1);
     return flatten(stripCertMeta(name));
   }
   return {};

@@ -69,11 +69,21 @@ const companyApi = api.injectEndpoints({
       invalidatesTags: ["Reports"],
     }),
     getReports: builder.query({
-      query: ({ page, limit, companyId, typeId, statusId, dateFrom, dateTo }) => {
+      query: ({
+        page,
+        limit,
+        companyId,
+        typeId,
+        statusId,
+        excludeStatusId,
+        dateFrom,
+        dateTo,
+      }) => {
         const params = new URLSearchParams();
         if (companyId) params.set("companyId", companyId);
         if (typeId) params.set("typeId", typeId);
         if (statusId) params.set("statusId", statusId);
+        if (excludeStatusId) params.set("excludeStatusId", excludeStatusId);
         if (dateFrom) params.set("dateFrom", dateFrom);
         if (dateTo) params.set("dateTo", dateTo);
         const query = params.toString();

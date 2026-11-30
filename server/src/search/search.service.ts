@@ -215,11 +215,14 @@ export class SearchService {
     (SELECT name FROM tblcompany WHERE kod = tbldocuments.sender) AS company_name
     FROM tbldocuments, users, tblcompany
 	  WHERE users.idcompany = tblcompany.id AND (tbldocuments.sender = tblcompany.kod OR tbldocuments.reciver = tblcompany.kod)
-    AND users.id = ${userId}
+    AND users.id = :userId
     AND tbldocuments.docslayoutid!=28 and tbldocuments.typedoc <> 'Существенный факт (Договор о раскрытии информации)' and tbldocuments.status = 3
     ORDER BY datesend DESC,createdate DESC`
-    
-    const [result] = await this.oi_old.query(queryString);
+
+    // userId передаём параметром, а не подставляем в текст запроса (защита от SQL-инъекций)
+    const [result] = await this.oi_old.query(queryString, {
+      replacements: { userId },
+    });
     return result;
   }
 }

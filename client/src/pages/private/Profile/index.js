@@ -16,7 +16,7 @@ const btnStyle = {
 const Profile = () => {
   const { user } = useSelector((state) => state.auth);
   return (
-    <Row gutter={[18, 16]}>
+    <Row gutter={[24, 24]}>
       <Col span={24}>
         <Card
           bodyStyle={{ display: "none" }}

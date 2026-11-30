@@ -3237,6 +3237,17 @@ section.ant-layout.ant-layout-has-sider.layout-dashboard.layout-profile
   color: #8c8c8c;
 }
 
+/* Шаблон задаёт всем .ant-btn padding 0 15px — у кнопки-иконки не остаётся места */
+.ant-btn.report-more-btn {
+  width: 40px;
+  padding: 0;
+}
+
+.ant-btn.report-more-btn svg {
+  margin-right: 0;
+  font-size: 18px;
+}
+
 .reports-filter-label {
   display: inline-block;
   margin-bottom: 6px;

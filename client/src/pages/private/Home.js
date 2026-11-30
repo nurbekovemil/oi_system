@@ -16,7 +16,7 @@ const ReactApexChart = ApexChart.default || ApexChart;
 
 function Home() {
   const { Title, Text } = Typography;
-  const blockGap = 16;
+  const blockGap = 24;
   const currentYear = moment().year();
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedTypeId, setSelectedTypeId] = useState("all");
@@ -158,9 +158,8 @@ function Home() {
               bordered={false}
               style={{
                 borderRadius: 16,
-                boxShadow: "0 10px 24px rgba(14, 30, 37, 0.06)",
               }}
-              bodyStyle={{ padding: 20 }}
+              bodyStyle={{ padding: 24 }}
             >
               <Row justify="space-between" align="middle">
                 <Col>
@@ -196,10 +195,9 @@ function Home() {
             bordered={false}
             style={{
               borderRadius: 16,
-              boxShadow: "0 10px 24px rgba(14, 30, 37, 0.06)",
               height: "100%",
             }}
-            bodyStyle={{ padding: 20 }}
+            bodyStyle={{ padding: 24 }}
           >
             <Title level={5} style={{ marginBottom: 0 }}>
               Динамика отчетности

@@ -12,6 +12,7 @@ import {
   DatePicker,
   Row,
   Col,
+  Dropdown,
 } from "antd";
 import {
   FormOutlined,
@@ -24,6 +25,7 @@ import {
   SafetyCertificateOutlined,
   CheckOutlined,
   ExclamationCircleOutlined,
+  MoreOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -36,8 +38,9 @@ import {
 } from "../../store/services/report-service";
 import { useGetCompaniesForOptionQuery } from "../../store/services/company-service";
 import { StatusTag } from "./StatusTag";
+import { formatReportPeriod } from "../../utils/formatDisplayValue";
 import moment from "moment";
-import { Fragment, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import EdsCert from "../eds/EdsCert";
 import { useSelector } from "react-redux";
 // import { isRejected } from "@reduxjs/toolkit";
@@ -46,6 +49,7 @@ const { confirm } = Modal;
 const { RangePicker } = DatePicker;
 
 const pageSizeOptions = [5, 10, 15, 20, 30];
+const ACCEPTED_STATUS_ID = 4;
 const FILTERS_STORAGE_KEY = "reportsListFilters";
 
 const parseId = (value) => {
@@ -94,36 +98,44 @@ const writeStoredFilters = (params) => {
 
 const columns = [
   {
+    // Тип документа и компания — в одной колонке, двумя строками
     title: "Документ",
-    dataIndex: "report",
-    key: "report",
-    width: "25%",
+    dataIndex: "type",
+    key: "type",
+  },
+  {
+    // Отчётный период — только у Приложения 2-1 и листинговых отчётов
+    title: "Период",
+    dataIndex: "period",
+    key: "period",
+    width: 140,
   },
   {
     title: "Дата отправки/принятия",
     dataIndex: "date",
     key: "date",
-    width: "20%",
+    width: 200,
   },
 
   {
     title: "Статус",
     key: "status",
     dataIndex: "status",
-    width: "10%",
+    width: 140,
   },
   {
     title: "ЭЦП",
     dataIndex: "eds",
     key: "eds",
-    width: "10%",
+    width: 72,
   },
   {
     title: "Действие",
     key: "action",
     dataIndex: "action",
-    width: "35%",
-    align: "start",
+    // «Квитанция» + «⋯» вместе с отступами ячейки — иначе появляется горизонтальный скролл
+    width: 220,
+    align: "right",
   },
 ];
 
@@ -204,7 +216,7 @@ const items = [
   },
   {
     key: "back",
-    label: "Отклонить",
+    label: "Отозвать принятие",
     icon: <CloseOutlined />,
     description: "Отменить документ",
     color: "#f50",
@@ -222,7 +234,29 @@ const items = [
   //   roles: ["ADMIN"],
   // },
 ];
-function NewReports() {
+
+// Кнопкой показываем первое доступное действие в этом порядке,
+// остальные уходят в меню «⋯»
+const PRIMARY_ACTION_ORDER = ["confirm", "send", "sign", "receipt", "upd"];
+const DANGER_ACTIONS = ["remove", "back"];
+
+const getReportActions = (report, roleTitle) => {
+  const available = items.filter(
+    (action) =>
+      action.status.includes(report.status.id) &&
+      action.roles.includes(roleTitle)
+  );
+  const primaryKey = PRIMARY_ACTION_ORDER.find((key) =>
+    available.some((action) => action.key === key)
+  );
+  const primary = available.find((action) => action.key === primaryKey);
+  const rest = available.filter((action) => action !== primary);
+  return { primary, rest };
+};
+
+// scope: "processing" — всё, что ещё не принято; "accepted" — только принятые
+function NewReports({ scope = "processing" }) {
+  const isAccepted = scope === "accepted";
   const [searchParams, setSearchParams] = useSearchParams();
   const pageSize = parseId(searchParams.get("limit")) || 10;
   const currentPage = parseId(searchParams.get("page")) || 1;
@@ -249,6 +283,12 @@ function NewReports() {
     }
   }, [searchParams, setSearchParams]);
 
+  // Фильтр статуса работает только на вкладке «На обработке»
+  const processingStatusId =
+    filters.statusId && filters.statusId !== ACCEPTED_STATUS_ID
+      ? filters.statusId
+      : undefined;
+
   const dateFrom = filters.period?.[0]
     ? filters.period[0].format("YYYY-MM-DD")
     : undefined;
@@ -266,7 +306,9 @@ function NewReports() {
     limit: pageSize,
     companyId: filters.companyId,
     typeId: filters.typeId,
-    statusId: filters.statusId,
+    statusId: isAccepted ? ACCEPTED_STATUS_ID : processingStatusId,
+    excludeStatusId:
+      !isAccepted && !processingStatusId ? ACCEPTED_STATUS_ID : undefined,
     dateFrom,
     dateTo,
   });
@@ -346,11 +388,27 @@ function NewReports() {
     });
   };
 
-  const backReport = (reportId) => {
-    rejectReport({ id: reportId });
+  const backReport = (reportId, statusId) => {
+    const isConfirmed = statusId === 4;
+    confirm({
+      width: 500,
+      title: isConfirmed
+        ? "Отозвать принятие документа?"
+        : "Отклонить документ?",
+      icon: <ExclamationCircleOutlined />,
+      content: isConfirmed
+        ? "Документ уже принят. После отзыва он вернётся компании."
+        : "Документ вернётся на доработку.",
+      okText: isConfirmed ? "Отозвать" : "Отклонить",
+      okButtonProps: { type: "primary", danger: true },
+      cancelText: "Отмена",
+      onOk() {
+        rejectReport({ id: reportId });
+      },
+    });
   };
 
-  const onAction = (key, id, reportType, tempId, receiptId) => {
+  const onAction = (key, id, reportType, tempId, receiptId, statusId) => {
     if (key === "upd") {
       updateReport(id, reportType, tempId);
     }
@@ -370,14 +428,14 @@ function NewReports() {
       navigate(`/dashboard/receipt/${receiptId}`);
     }
     if (key === "back") {
-      backReport(id);
+      backReport(id, statusId);
     }
   };
-  const reports =
-    isSuccessReports &&
-    dataReports?.rows.map((report) => ({
+  // Одна строка таблицы — используется и в общем списке, и в очереди на проверку
+  const toTableRow = (report) => ({
       key: report.id,
-      report: (
+      // Первая колонка: иконка + тип документа ссылкой на просмотр
+      type: (
         <Avatar.Group>
           <Avatar
             className="shape-avatar"
@@ -389,27 +447,30 @@ function NewReports() {
             icon={<FileTextOutlined />}
           />
           <div className="avatar-info">
+            {/* Текст обрезается по ширине колонки (CSS), полное название — в подсказке */}
             <Tooltip
-              placement="right"
-              title={`${report.company.name} : ${report.type.title}`}
+              placement="topLeft"
+              title={`${report.company.name} — ${report.type.title}`}
             >
-              <Title level={5} type="link">
-                <Link
-                  to={`/dashboard/reports/view/${report.type.id}/${report.type.tempId}/${report.id}`}
-                >
-                  {report.company.name.length > 35
-                    ? report.company.name.slice(0, 35) + "..."
-                    : report.company.name}
-                </Link>
-              </Title>
-              <Text type="secondary">
-                {report.type.title.length > 35
-                  ? report.type.title.slice(0, 35) + "..."
-                  : report.type.title}
-              </Text>
+              <div className="avatar-info-text">
+                {/* Компания — ссылка на отчёт */}
+                <Title level={5} type="link">
+                  <Link
+                    to={`/dashboard/reports/view/${report.type.id}/${report.type.tempId}/${report.id}`}
+                  >
+                    {report.company.name}
+                  </Link>
+                </Title>
+                <div className="report-type-line">{report.type.title}</div>
+              </div>
             </Tooltip>
           </div>
         </Avatar.Group>
+      ),
+      period: (
+        <span className="report-period-cell">
+          {formatReportPeriod(report) || "—"}
+        </span>
       ),
       date: (
         <>
@@ -464,51 +525,94 @@ function NewReports() {
         ) : (
           <Avatar size={30} icon={<SafetyCertificateOutlined />} />
         ),
-      action: (
-        <Space>
-          {items.map((action) => (
-            <Fragment key={action.key}>
-              {action.status.includes(report.status.id) &&
-                action.roles.includes(user.roles[0].title) && (
-                  <Tooltip title={action.description}>
-                    <Button
-                      type="primary"
-                      icon={action.icon}
-                      style={{
-                        background: action.color,
-                        borderColor: action.color,
-                        width: "120px",
-                      }}
-                      onClick={() =>
-                        onAction(
-                          action.key,
-                          report.id,
-                          report.type.id,
-                          report.type.tempId,
-                          report?.receipt?.id
-                        )
-                      }
-                    >
-                      {action.label}
-                    </Button>
-                  </Tooltip>
-                )}
-            </Fragment>
-          ))}
-        </Space>
-      ),
-    }));
+      action: (() => {
+        const { primary, rest } = getReportActions(
+          report,
+          user.roles[0].title
+        );
+        const run = (key) =>
+          onAction(
+            key,
+            report.id,
+            report.type.id,
+            report.type.tempId,
+            report?.receipt?.id,
+            report.status.id
+          );
+        const isBrand = primary && ["confirm", "send"].includes(primary.key);
+        return (
+          <Space size={8}>
+            {primary && (
+              <Button
+                type={isBrand ? "primary" : "default"}
+                icon={primary.icon}
+                style={
+                  isBrand
+                    ? { background: "#57b6c0", borderColor: "#57b6c0" }
+                    : undefined
+                }
+                onClick={() => run(primary.key)}
+              >
+                {primary.label}
+              </Button>
+            )}
+            {rest.length > 0 && (
+              <Dropdown
+                trigger={["click"]}
+                placement="bottomRight"
+                menu={{
+                  items: rest.map((action, i) => ({
+                    key: `${action.key}:${i}`,
+                    label: action.label,
+                    icon: action.icon,
+                    danger: DANGER_ACTIONS.includes(action.key),
+                  })),
+                  onClick: ({ key }) => run(key.split(":")[0]),
+                }}
+              >
+                <Button
+                  className="report-more-btn"
+                  icon={<MoreOutlined />}
+                  aria-label="Другие действия"
+                />
+              </Dropdown>
+            )}
+          </Space>
+        );
+      })(),
+    });
+  const reports = isSuccessReports && dataReports?.rows.map(toTableRow);
+
+  // Статусы для фильтра на вкладке «На обработке». Модератору приходят только
+  // отправленные — фильтр из одного пункта не нужен, поэтому прячем его.
+  const statusOptions = isAccepted
+    ? []
+    : statuses.filter(
+        (status) =>
+          status.id !== ACCEPTED_STATUS_ID && (!isAdmin || status.id === 2)
+      );
+  const showStatusFilter = statusOptions.length > 1;
+  const filterCount = 2 + (isAdmin ? 1 : 0) + (showStatusFilter ? 1 : 0);
+  const filterSpan = 24 / filterCount;
+
+  const emptyText = isAccepted
+    ? "Принятых документов нет"
+    : isAdmin
+    ? "Новых документов на проверку нет"
+    : "Документов на обработке нет";
+
   return (
     <>
       <Row gutter={[16, 16]} className="reports-filters">
         {isAdmin && (
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={24} sm={12} lg={filterSpan}>
             <Text className="reports-filter-label">Компания</Text>
             <Select
               style={{ width: "100%" }}
               showSearch
               placeholder="Компания"
-              value={filters.companyId ?? null}
+              className={filters.companyId ? "filter-active" : undefined}
+  value={filters.companyId ?? null}
               optionFilterProp="label"
               options={[
                 { value: null, label: "Все" },
@@ -523,12 +627,13 @@ function NewReports() {
             />
           </Col>
         )}
-        <Col xs={24} sm={12} lg={isAdmin ? 6 : 8}>
+        <Col xs={24} sm={12} lg={filterSpan}>
           <Text className="reports-filter-label">Тип документа</Text>
           <Select
             style={{ width: "100%" }}
             showSearch
             placeholder="Тип отчета"
+            className={filters.typeId ? "filter-active" : undefined}
             value={filters.typeId ?? null}
             optionFilterProp="label"
             options={[
@@ -543,35 +648,39 @@ function NewReports() {
             onChange={(value) => onFilterChange("typeId", value || undefined)}
           />
         </Col>
-        <Col xs={24} sm={12} lg={isAdmin ? 6 : 8}>
+        <Col xs={24} sm={12} lg={filterSpan}>
           <Text className="reports-filter-label">Период</Text>
           <RangePicker
             style={{ width: "100%" }}
             value={filters.period}
             format="DD-MM-YYYY"
+            placeholder={["С", "По"]}
             onChange={(value) => onFilterChange("period", value)}
           />
         </Col>
-        <Col xs={24} sm={12} lg={isAdmin ? 6 : 8}>
-          <Text className="reports-filter-label">Статус</Text>
-          <Select
-            style={{ width: "100%" }}
-            showSearch
-            placeholder="Статус"
-            value={filters.statusId ?? null}
-            optionFilterProp="label"
-            options={[
-              { value: null, label: "Все" },
-              ...statuses
-                .filter((status) => [2, 4].includes(status.id))
-                .map((status) => ({
+        {showStatusFilter && (
+          <Col xs={24} sm={12} lg={filterSpan}>
+            <Text className="reports-filter-label">Статус</Text>
+            <Select
+              style={{ width: "100%" }}
+              showSearch
+              placeholder="Статус"
+              className={processingStatusId ? "filter-active" : undefined}
+              value={processingStatusId ?? null}
+              optionFilterProp="label"
+              options={[
+                { value: null, label: "Все" },
+                ...statusOptions.map((status) => ({
                   value: status.id,
                   label: status.title,
                 })),
-            ]}
-            onChange={(value) => onFilterChange("statusId", value || undefined)}
-          />
-        </Col>
+              ]}
+              onChange={(value) =>
+                onFilterChange("statusId", value || undefined)
+              }
+            />
+          </Col>
+        )}
       </Row>
       {isLoadingReports || isFetching ? (
         <div
@@ -584,9 +693,10 @@ function NewReports() {
         <Table
           columns={columns}
           dataSource={reports}
-          className="ant-border-space"
+          className="ant-border-space reports-table"
+          tableLayout="fixed"
           locale={{
-            emptyText: "Пусто",
+            emptyText,
           }}
           pagination={{
             pageSize,
@@ -594,7 +704,7 @@ function NewReports() {
             pageSizeOptions,
             current: currentPage,
             locale: {
-              items_per_page: " документ",
+              items_per_page: "/ стр.",
             },
             position: "bottomRight",
             onChange: (page, pageSize) => getReportsHandler(page, pageSize),

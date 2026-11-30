@@ -26,6 +26,9 @@ import {
   useLazyGetReportsQuery,
 } from "../../../store/services/report-service";
 import public_logo from "../../../assets/images/public_view_logo.png";
+import kseMark from "../../../assets/images/oi_logo.png";
+import ViewField from "../../../components/report/ViewField";
+import { useSheetPagination } from "../../../hooks/useSheetPagination";
 import { useReactToPrint } from "react-to-print";
 const btnStyle = {
   background: "#57b6c0",
@@ -110,10 +113,27 @@ const ReportPublicView = () => {
 
   const printContentRef = useRef();
   const printHandler = useReactToPrint({
-    bodyClass: "print-agreement",
+    bodyClass: "print-report",
     content: () => printContentRef.current,
     documentTitle: `Центр раскрытия информации - ${dataReportType?.title}`,
+    // Лист A4: поля задаёт сама страница, у .report-view при печати их нет
+    pageStyle: "@page { size: A4; margin: 15mm 18mm; }",
   });
+
+  // input/select идут по два в ряд — левая или правая колонка пары
+  const isHalf = (element) => ["input", "select"].includes(element);
+  const halfSide = (i) => {
+    let n = 0;
+    while (i - 1 - n >= 0 && isHalf(template[i - 1 - n]?.element)) n++;
+    return n % 2 === 0 ? "rv-half-left" : "rv-half-right";
+  };
+
+  // На экране длинный отчёт делится на листы A4
+  useSheetPagination(
+    printContentRef,
+    isSuccessGetReportById && template.length > 0,
+    [template, dataReportById]
+  );
   if (reportType == 2) {
     return false;
   }
@@ -124,18 +144,18 @@ const ReportPublicView = () => {
         <Card
           bordered={false}
           className="criclebox content-ant-public"
-          style={{ marginBottom: "22px", marginTop: "22px" }}
+          style={{ marginBottom: "0", marginTop: "22px", boxShadow: "none" }}
         >
-          <Row align={"middle"}>
-            <Col span={12}>
+          <Row align={"middle"} justify="space-between" gutter={[16, 12]}>
+            <Col flex="none">
               <div className="public_logo">
                 <a href="https://www.kse.kg/ru" target="_blank">
                   <img src={public_logo}></img>
                 </a>
               </div>
             </Col>
-            <Col span={12} align="end">
-              <Space size={"small"} split={<Divider type="vertical" />}>
+            <Col flex="auto" style={{ display: "flex", justifyContent: "flex-end" }}>
+              <Space size={"small"} wrap split={<Divider type="vertical" />}>
                 <Button
                   type="link"
                   href="https://www.kse.kg/ru"
@@ -150,32 +170,35 @@ const ReportPublicView = () => {
                 >
                   Центр раскрытия информации
                 </Button>
+                <Button
+                  type="primary"
+                  style={{ ...btnStyle }}
+                  onClick={printHandler}
+                  icon={<PrinterOutlined />}
+                >
+                  Печать
+                </Button>
               </Space>
             </Col>
           </Row>
         </Card>
       </Col>
-      <Col span={20}>
-        <Card
-          bordered={false}
-          className="criclebox content-ant-public"
-          title={
-            <Title level={4} style={{ whiteSpace: "wrap" }}>
-              {dataReportById?.company?.name} : {dataReportType?.title}
-            </Title>
-          }
-          extra={
-            <Button
-              type="primary"
-              style={{ ...btnStyle }}
-              onClick={printHandler}
-              icon={<PrinterOutlined />}
-            >
-              Печать
-            </Button>
-          }
-        >
-          <div ref={printContentRef}>
+      <Col span={20} className="public-report">
+        <Card bordered={false} className="criclebox report-view-card">
+          <div ref={printContentRef} className="report-sheet report-view">
+            <header className="rv-header">
+              <div className="rv-brand">
+                <img src={kseMark} alt="" />
+                <div className="rv-brand-text">
+                  <div className="rv-brand-name">Кыргызская фондовая биржа</div>
+                  <div className="rv-brand-sub">Центр раскрытия информации</div>
+                </div>
+              </div>
+              <div className="rv-heading">
+                <h1 className="rv-title">{dataReportType?.title}</h1>
+                <div className="rv-company">{dataReportById?.company?.name}</div>
+              </div>
+            </header>
             <Form.Provider>
               <Form
                 layout="vertical"
@@ -193,44 +216,24 @@ const ReportPublicView = () => {
                     isSuccessGetReportById &&
                     template.map(
                       (
-                        {
-                          label,
-                          element,
-                          field,
-                          headers,
-                          lists,
-                          options,
-                          type,
-                          level,
-                          required,
-                        },
+                        { label, element, field, headers, lists, options, type, level },
                         i
                       ) => (
                         <Col
-                          className="px-2"
-                          xs={{
-                            span: 24,
-                          }}
-                          sm={{
-                            span: 24,
-                          }}
-                          md={{
-                            span: ["input", "select"].includes(element)
-                              ? 12
-                              : 24,
-                          }}
-                          lg={{
-                            span: ["input", "select"].includes(element)
-                              ? 12
-                              : 24,
-                          }}
+                          className={`px-2${
+                            isHalf(element) ? ` ${halfSide(i)}` : ""
+                          }`}
+                          xs={{ span: 24 }}
+                          sm={{ span: 24 }}
+                          md={{ span: isHalf(element) ? 12 : 24 }}
+                          lg={{ span: isHalf(element) ? 12 : 24 }}
                           key={`${field}-${i}`}
                         >
                           {element === "title" && (
                             <Title
                               type={type}
                               level={level}
-                              style={{ paddingTop: "20px" }}
+                              style={{ paddingTop: "10px" }}
                             >
                               {label}
                             </Title>
@@ -241,24 +244,24 @@ const ReportPublicView = () => {
                             </Space>
                           )}
                           {element === "select" && (
-                            <Title level={5}>
-                              {`${label}: ${
+                            <ViewField
+                              label={label}
+                              value={
                                 options.filter(
                                   (item) =>
-                                    item.value === form.getFieldValue(field)
+                                    item.value == form.getFieldValue(field)
                                 )[0]?.label
-                              }`}
-                            </Title>
+                              }
+                            />
                           )}
                           {element === "input" && (
-                            <Text level={5}>{`${label}: ${
-                              form.getFieldValue(field) || ""
-                            }`}</Text>
+                            <ViewField
+                              label={label}
+                              value={form.getFieldValue(field)}
+                            />
                           )}
                           {element === "dynamic_textarea" && (
-                            <Text style={{ whiteSpace: "pre-wrap" }} level={5}>{`${
-                              form.getFieldValue(field) || ""
-                            }`}</Text>
+                            <ViewField value={form.getFieldValue(field)} />
                           )}
                           {element === "list" && (
                             <Table
@@ -266,13 +269,9 @@ const ReportPublicView = () => {
                               columns={headers.map((h, i) => ({
                                 title: h.title,
                                 dataIndex: i + 1,
-                                ellipsis: {
-                                  showTitle: false,
-                                },
+                                ellipsis: { showTitle: false },
                               }))}
-                              locale={{
-                                emptyText: "Пусто",
-                              }}
+                              locale={{ emptyText: "Пусто" }}
                               dataSource={onViewTableHandler(
                                 form.getFieldValue(field)
                               )}
@@ -289,14 +288,7 @@ const ReportPublicView = () => {
                                   </Col>
                                 ))}
                               </Row>
-                              <Row
-                                gutter={formType != "view" && 16}
-                                style={
-                                  formType == "view" && {
-                                    border: "1px solid #f0f0f0",
-                                  }
-                                }
-                              >
+                              <Row style={{ border: "1px solid #f0f0f0" }}>
                                 {lists.map((list, i) => (
                                   <Col
                                     span={list.span}
@@ -304,9 +296,7 @@ const ReportPublicView = () => {
                                       (list.element === "title" && 2) ||
                                       (list.offset && list.offset)
                                     }
-                                    style={{
-                                      border: "0.5px solid #f0f0f0",
-                                    }}
+                                    style={{ border: "0.5px solid #f0f0f0" }}
                                     key={`${list.field}-${i}`}
                                   >
                                     {list.element === "input" &&
@@ -328,16 +318,7 @@ const ReportPublicView = () => {
                                       )}
                                     {list.element === "title" && (
                                       <Form.Item>
-                                        <Text
-                                          strong
-                                          // style={
-                                          //   formType === "view" && {
-                                          //     padding: "0px 25px",
-                                          //   }
-                                          // }
-                                        >
-                                          {list.value}
-                                        </Text>
+                                        <Text strong>{list.value}</Text>
                                       </Form.Item>
                                     )}
                                     {list.element === "text" && (
@@ -350,104 +331,53 @@ const ReportPublicView = () => {
                               </Row>
                             </>
                           )}
-                          {element === "textarea" && field != "audit_report" && (
-                            <Form.Item
-                              label={<Title level={5}>{label}</Title>}
-                              name={field}
-                              style={{ marginBottom: 0 }}
-                            >
-                              <Text style={{ whiteSpace: "pre-wrap" }}>
-                                {form.getFieldValue(field)}
-                              </Text>
-                              <Divider orientation="left" plain />
-                            </Form.Item>
-                          )}
                           {element === "textarea" &&
-                            form.getFieldValue("period") == 5 &&
-                            field == "audit_report" && (
-                              <Form.Item
-                                label={<Title level={5}>{label}</Title>}
-                                name={field}
-                              >
-                                {
-                                  <Text style={{ whiteSpace: "pre-wrap" }}>
-                                    {form.getFieldValue(field)}
-                                  </Text>
-                                }
-                              </Form.Item>
+                            (field != "audit_report" ||
+                              form.getFieldValue("period") == 5) && (
+                              <ViewField
+                                label={label}
+                                value={form.getFieldValue(field)}
+                              />
                             )}
                           {element === "list_group" && (
-                            <Row gutter={[16, 16]}>
+                            <div className="lg-list">
                               {lists.map((list) => (
-                                <Fragment key={list.field}>
-                                  <Col span={12}>
-                                    <Text>{list.label}</Text>
-                                  </Col>
-                                  <Col
-                                    span={12}
-                                    className="my-2"
-                                    style={{
-                                      display: "flex",
-                                      justifyContent: "space-between",
-                                      alignItems: "center",
-                                    }}
-                                  >
+                                <div className="lg-row" key={list.field}>
+                                  <div className="lg-label">
+                                    <div className="lg-label__title">
+                                      {list.label}
+                                    </div>
+                                  </div>
+                                  <div className="lg-actions">
                                     {list.element === "form" && (
-                                      <Space align="start">
-                                        <Form.Item
-                                          name={list.field}
-                                          shouldUpdate={(
-                                            prevValues,
-                                            curValues
-                                          ) => curValues[list.field]}
+                                      <Button
+                                        type="link"
+                                        icon={<EditOutlined />}
+                                      >
+                                        Отчет
+                                      </Button>
+                                    )}
+                                    {list.element === "file" &&
+                                      form.getFieldValue(list.field)?.[0] && (
+                                        <Button
+                                          type="link"
+                                          icon={<FileTextOutlined />}
+                                          href={
+                                            form.getFieldValue(list.field)[0]
+                                              .url
+                                          }
+                                          target="_blank"
                                         >
-                                          <>
-                                            <Button
-                                              type={
-                                                formType === "view" && "link"
-                                              }
-                                              icon={<EditOutlined />}
-                                              style={{
-                                                width: "155px",
-                                                textAlign: "start",
-                                              }}
-                                            >
-                                              {formType === "view"
-                                                ? "Отчет"
-                                                : "Заполнить"}
-                                            </Button>
-                                          </>
-                                        </Form.Item>
-                                      </Space>
-                                    )}
-                                    {list.element === "file" && (
-                                      <Space align="start">
-                                        {form.getFieldValue(list.field) && (
-                                          <Button
-                                            type="link"
-                                            icon={<FileTextOutlined />}
-                                            style={{
-                                              width: "155px",
-                                              textAlign: "start",
-                                            }}
-                                            href={
-                                              form.getFieldValue(list.field)[0]
-                                                .url
-                                            }
-                                            target="_blank"
-                                          >
-                                            {
-                                              form.getFieldValue(list.field)[0]
-                                                .name
-                                            }
-                                          </Button>
-                                        )}
-                                      </Space>
-                                    )}
-                                  </Col>
-                                </Fragment>
+                                          {
+                                            form.getFieldValue(list.field)[0]
+                                              .name
+                                          }
+                                        </Button>
+                                      )}
+                                  </div>
+                                </div>
                               ))}
-                            </Row>
+                            </div>
                           )}
                         </Col>
                       )

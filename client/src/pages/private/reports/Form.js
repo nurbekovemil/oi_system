@@ -16,7 +16,6 @@ import {
   Radio,
   List,
   notification,
-  Divider,
 } from "antd";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -29,6 +28,9 @@ import {
   FileTextOutlined,
   SafetyCertificateOutlined,
   PrinterOutlined,
+  SyncOutlined,
+  CheckCircleOutlined,
+  ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import { useEffect, useState, Fragment, useRef } from "react";
 import {
@@ -42,11 +44,15 @@ import {
 } from "../../../store/services/report-service";
 
 import ListingModalForm from "../../../components/report/ListingModalForm";
-import { debounce } from "../../../hooks/useDebounce";
+import ViewField from "../../../components/report/ViewField";
+import kseMark from "../../../assets/images/oi_logo.png";
+import { formatDisplayDate } from "../../../utils/formatDisplayValue";
+import { useSheetPagination } from "../../../hooks/useSheetPagination";
 import EdsCert from "../../../components/eds/EdsCert";
 import { useSelector } from "react-redux";
 import { useGetCompaniesForOptionQuery, useLazyGetCompanyByIdQuery } from "../../../store/services/company-service";
 import { useReactToPrint } from "react-to-print";
+import { collectTemplateDefaults, hasFilledValues } from "../../../utils/reportContent";
 
 // через класс или id не работает стили так как шаблон стили загружает динамически
 const btnStyle = {
@@ -189,67 +195,150 @@ const ReportForm = () => {
     formData.append("reportId", reportId);
     formData.append("content", JSON.stringify({ field, label }));
     // after upload file rename from server generated name for example: c9020844-f6a2-4657-8dec-dca254fab141.pdf
-    const response = await updateReport(formData);
-    const parseData = response.data.content;
+    const result = await saveReport(
+      formData,
+      `Не удалось загрузить файл «${label}»`
+    );
+    if (!result) {
+      // убираем файл из списка, чтобы не казалось, что он загружен
+      form.setFieldsValue({ [field]: [] });
+      return;
+    }
     // set object with new name
-    form.setFieldsValue({ [field]: parseData[field] });
+    form.setFieldsValue({ [field]: result.content[field] });
   };
   const deleteRemoveFile = ({ name }) => {
     removeReportFile({ name });
   };
-  const updateReportFieldHandler = (content) => {
-    updateReport({
-      reportId,
-      content,
-    });
-  };
-  const updateField = (content, allvalues) => {
-    const contentProperty = Object.keys(content)[0];
-    if (isFileObject(allvalues[contentProperty])) {
-      const file = allvalues[contentProperty][0].originFileObj;
 
-      uploadReportFileHandler(file, contentProperty);
-    } else {
-      const newContent = { [contentProperty]: allvalues[contentProperty] };
+  // Статус сохранения: idle | saving | saved | error
+  const [saveState, setSaveState] = useState({ status: "idle" });
+  const inFlightRef = useRef(0);
+  const saveReport = async (payload, errorMessage) => {
+    inFlightRef.current += 1;
+    setSaveState({ status: "saving" });
+    try {
+      const result = await updateReport(payload).unwrap();
+      inFlightRef.current -= 1;
+      if (!inFlightRef.current) {
+        // не скрываем ошибку параллельного запроса успешным ответом
+        setSaveState((prev) =>
+          prev.status === "error" ? prev : { status: "saved", time: new Date() }
+        );
+      }
+      return result;
+    } catch (error) {
+      inFlightRef.current -= 1;
+      setSaveState({ status: "error" });
+      notification.error({
+        message: errorMessage,
+        description:
+          error?.data?.message || "Проверьте соединение и попробуйте ещё раз",
+      });
+      return null;
+    }
+  };
+  const updateReportFieldHandler = (content) =>
+    saveReport({ reportId, content }, "Не удалось сохранить изменения");
+  // Копим все изменённые поля до срабатывания debounce, иначе при быстром
+  // переходе между полями сохранялось только последнее изменённое поле
+  const pendingFieldsRef = useRef(new Set());
+  const debounceTimerRef = useRef();
+  const flushPendingFields = () => {
+    const allvalues = form.getFieldsValue(true);
+    const newContent = {};
+    pendingFieldsRef.current.forEach((prop) => {
+      const value = allvalues[prop];
+      if (Array.isArray(value) && isFileObject(value)) {
+        uploadReportFileHandler(value[0].originFileObj, prop);
+      } else {
+        newContent[prop] = value;
+      }
+    });
+    pendingFieldsRef.current.clear();
+    if (Object.keys(newContent).length) {
       updateReportFieldHandler(newContent);
     }
   };
+  const updateField = (content) => {
+    Object.keys(content).forEach((prop) => pendingFieldsRef.current.add(prop));
+    setSaveState({ status: "saving" });
+    clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(flushPendingFields, 1000);
+  };
   const setDataFromLastReport = (value) => {
-    form.setFieldsValue({
-      attachment_2_1: value.attachment_2_1,
-    });
-    updateReportFieldHandler({ attachment_2_1: value.attachment_2_1 });
+    const current = form.getFieldValue("attachment_2_1") || {};
+    // Полная замена: поля, которых нет в выбранном отчёте, очищаем,
+    // иначе сервер (mergeObjects) оставил бы старые значения
+    const cleared = Object.fromEntries(
+      Object.keys(current).map((key) => [key, ""])
+    );
+    const replacement = { ...cleared, ...value.attachment_2_1 };
+    form.setFieldsValue({ attachment_2_1: replacement });
+    updateReportFieldHandler({ attachment_2_1: replacement });
   };
   const loadReportFromTemplate = () => {
-    confirm({
+    const defaults = collectTemplateDefaults(template);
+    const hasCurrentData = hasFilledValues(
+      form.getFieldValue("attachment_2_1"),
+      defaults
+    );
+    // Выбор только запоминаем, применяем по кнопке «Сохранить»
+    let selected = null;
+    const modal = confirm({
       title: "Выберите документ",
       width: 700,
       icon: "",
       content: (
         <>
+          {hasCurrentData && (
+            <Paragraph type="warning">
+              Текущие данные Приложения 2-1 будут заменены данными выбранного
+              отчета.
+            </Paragraph>
+          )}
           {isSuccessReportGroupData && (
             <Radio.Group
               onChange={(e) => {
-                setDataFromLastReport(e.target.value);
+                selected = e.target.value;
+                modal.update({ okButtonProps: { disabled: false } });
               }}
             >
               <Space direction="vertical">
-                {reportGroupData.map((report) => (
-                  <Radio value={report.content} key={report.id}>
-                    {report.content.listing_period < 5
-                      ? `${report.content.listing_period} квартал ${report.content.listing_year}`
-                      : `Годовой отчет ${report.content.listing_year}`}{" "}
-                    {report.type.title} {report.confirm_date}
-                  </Radio>
-                ))}
+                {reportGroupData.map((report) => {
+                  // у новых/пустых отчётов content может быть null
+                  const content = report.content || {};
+                  const isEmpty = !hasFilledValues(
+                    content.attachment_2_1,
+                    defaults
+                  );
+                  return (
+                    <Radio
+                      value={content}
+                      key={report.id}
+                      disabled={isEmpty}
+                    >
+                      {!content.listing_period || !content.listing_year
+                        ? "Период не указан"
+                        : content.listing_period < 5
+                        ? `${content.listing_period} квартал ${content.listing_year}`
+                        : `Годовой отчет ${content.listing_year}`}{" "}
+                      {report.type.title} {report.confirm_date}
+                      {isEmpty && " (Приложение 2-1 не заполнено)"}
+                    </Radio>
+                  );
+                })}
               </Space>
             </Radio.Group>
           )}
         </>
       ),
-      okText: "Cохранить",
-      cancelText: "Отмента",
-      onOk() {},
+      okText: "Сохранить",
+      okButtonProps: { disabled: true },
+      cancelText: "Отмена",
+      onOk() {
+        if (selected) setDataFromLastReport(selected);
+      },
     });
   };
   const normFile = (e) => {
@@ -280,11 +369,6 @@ const ReportForm = () => {
       issuer_data_legal_info,
       issuer_data_main_activity,
     };
-    // Листинговый отчет Приложения 2-1 данные компании
-    if (reportType == 2) {
-      form.setFieldsValue({ attachment_2_1: companyData });
-      updateReportFieldHandler({ attachment_2_1: companyData });
-    }
     // Приложения 2-1 данные компании
     if (reportType == 1) {
       form.setFieldsValue(companyData);
@@ -297,10 +381,9 @@ const ReportForm = () => {
   useEffect(() => {
     getReportByGroupType({ type: reportType, reportId });
 
-    if (
-      (formType == "add" && reportType == 2) ||
-      (formType == "add" && reportType == 1)
-    ) {
+    // Листинговый отчет (reportType 2): данные компании в Приложение 2-1
+    // не подставляем — пользователь заполняет поля сам
+    if (formType == "add" && reportType == 1) {
       setCompanyFields();
     }
   }, []);
@@ -324,21 +407,48 @@ const ReportForm = () => {
 
   const printContentRef = useRef();
   const printHandler = useReactToPrint({
-    bodyClass: "print-agreement",
+    bodyClass: "print-report",
     content: () => printContentRef.current,
     documentTitle: `Центр раскрытия информации - ${dataReportType?.title}`,
+    // Лист A4: поля задаёт сама страница, у .report-view при печати их нет
+    pageStyle: "@page { size: A4; margin: 15mm 18mm; }",
   });
 
-  
+  // input/select идут по два в ряд. Для просмотра нужно знать, левая это
+  // колонка пары или правая, чтобы дать отступ между ними
+  const isHalf = (element) => ["input", "select"].includes(element);
+  const halfSide = (i) => {
+    let n = 0;
+    while (i - 1 - n >= 0 && isHalf(template[i - 1 - n]?.element)) n++;
+    return n % 2 === 0 ? "rv-half-left" : "rv-half-right";
+  };
+
+  // На экране длинный отчёт делится на листы A4
+  useSheetPagination(
+    printContentRef,
+    formType === "view" && isSuccessGetReportById && template.length > 0,
+    [template, dataReportById]
+  );
 
   return (
     <Card
       bordered={false}
-      className="criclebox mb-24"
+      className="criclebox mb-24 report-view-card"
       title={
-        <Title level={4}>
-          {dataReportById?.company?.name} : {dataReportType?.title}
-        </Title>
+        <div className="rv-pagebar">
+          <div className="rv-pagebar-title">{dataReportType?.title}</div>
+          <div className="rv-pagebar-meta">
+            {dataReportById?.company?.name && (
+              <span>{dataReportById.company.name}</span>
+            )}
+            {dataReportById?.send_date && (
+              <span>Отправлен {formatDisplayDate(dataReportById.send_date)}</span>
+            )}
+            {dataReportById?.confirm_date && (
+              <span>Принят {formatDisplayDate(dataReportById.confirm_date)}</span>
+            )}
+          </div>
+        </div>
       }
       extra={
         formType == "view" && (
@@ -353,14 +463,32 @@ const ReportForm = () => {
         )
       }
     >
-      <div ref={printContentRef}>
+      <div
+        ref={printContentRef}
+        className={`report-sheet${formType === "view" ? " report-view" : ""}`}
+      >
+        {formType === "view" && (
+          <header className="rv-header">
+            <div className="rv-brand">
+              <img src={kseMark} alt="" />
+              <div className="rv-brand-text">
+                <div className="rv-brand-name">Кыргызская фондовая биржа</div>
+                <div className="rv-brand-sub">Центр раскрытия информации</div>
+              </div>
+            </div>
+            <div className="rv-heading">
+              <h1 className="rv-title">{dataReportType?.title}</h1>
+              <div className="rv-company">{dataReportById?.company?.name}</div>
+            </div>
+          </header>
+        )}
         <Form.Provider>
           <Form
             layout="vertical"
             className="row-col"
             name="basicForm"
             form={form}
-            onValuesChange={debounce(updateField, 1000)}
+            onValuesChange={updateField}
           >
             <Row>
               {
@@ -418,7 +546,11 @@ const ReportForm = () => {
                     i
                   ) => (
                     <Col
-                      className="px-2"
+                      className={`px-2${
+                        formType === "view" && isHalf(element)
+                          ? ` ${halfSide(i)}`
+                          : ""
+                      }`}
                       xs={{
                         span: 24,
                       }}
@@ -426,10 +558,10 @@ const ReportForm = () => {
                         span: 24,
                       }}
                       md={{
-                        span: ["input", "select"].includes(element) ? 12 : 24,
+                        span: isHalf(element) ? 12 : 24,
                       }}
                       lg={{
-                        span: ["input", "select"].includes(element) ? 12 : 24,
+                        span: isHalf(element) ? 12 : 24,
                       }}
                       key={`${field}-${i}`}
                     >
@@ -450,14 +582,15 @@ const ReportForm = () => {
                       {element === "select" && (
                         <>
                           {formType === "view" ? (
-                            <Title level={5}>
-                              {`${label}: ${
+                            <ViewField
+                              label={label}
+                              value={
                                 options.filter(
                                   (item) =>
                                     item.value == form.getFieldValue(field)
-                                )[0]?.label || ""
-                              }`}
-                            </Title>
+                                )[0]?.label
+                              }
+                            />
                           ) : (
                             <Form.Item
                               name={field}
@@ -494,9 +627,10 @@ const ReportForm = () => {
                       {element === "input" && (
                         <>
                           {formType === "view" ? (
-                            <Text level={5}>{`${label}: ${
-                              form.getFieldValue(field) || ""
-                            }`}</Text>
+                            <ViewField
+                              label={label}
+                              value={form.getFieldValue(field)}
+                            />
                           ) : (
                             <Form.Item
                               label={label}
@@ -520,9 +654,7 @@ const ReportForm = () => {
                       {element === "dynamic_textarea" && (
                         <>
                           {formType === "view" ? (
-                            <Text style={{ whiteSpace: "pre-wrap" }} level={5}>{`${
-                              form.getFieldValue(field) || ""
-                            }`}</Text>
+                            <ViewField value={form.getFieldValue(field)} />
                           ) : (
                             <>
                               <Form.Item
@@ -658,10 +790,11 @@ const ReportForm = () => {
                                     {formType === "view" ? (
                                       <Text>{list.value}</Text>
                                     ) : (
-                                      <Input
-                                        disabled={true}
-                                        value={list.value}
-                                      />
+                                      // Нередактируемые подписи (коды, статьи) —
+                                      // текстом с переносом, чтобы не обрезались
+                                      <div className="rv-static">
+                                        {list.value}
+                                      </div>
                                     )}
                                   </Form.Item>
                                 )}
@@ -700,7 +833,18 @@ const ReportForm = () => {
                           </Row>
                         </>
                       )}                  
-                      {element === "textarea" && field != "audit_report" && (
+                      {element === "textarea" &&
+                        formType === "view" &&
+                        (field != "audit_report" ||
+                          form.getFieldValue("period") == 5) && (
+                          <ViewField
+                            label={label}
+                            value={form.getFieldValue(field)}
+                          />
+                        )}
+                      {element === "textarea" &&
+                        formType !== "view" &&
+                        field != "audit_report" && (
                         <Form.Item
                           label={<Title level={5}>{label}</Title>}
                           name={field}
@@ -715,19 +859,11 @@ const ReportForm = () => {
                             marginBottom: "0px",
                           }}
                         >
-                          {formType === "view" ? (
-                            <>
-                              <Text style={{ whiteSpace: "pre-wrap" }}>
-                                {form.getFieldValue(field)}
-                              </Text>
-                              <Divider orientation="left" plain />
-                            </>
-                          ) : (
-                            <TextArea rows={3} placeholder="Введите данные" />
-                          )}
+                          <TextArea rows={3} placeholder="Введите данные" />
                         </Form.Item>
                       )}
                       {element === "textarea" &&
+                        formType !== "view" &&
                         form.getFieldValue("period") == 5 &&
                         field == "audit_report" && (
                           <Form.Item
@@ -751,28 +887,20 @@ const ReportForm = () => {
                           </Form.Item>
                         )}
                       {element === "list_group" && (
-                        <Row gutter={[16, 16]}>
+                        <div className="lg-list">
                           {lists.map((list) => (
-                            <Fragment key={list.field}>
-                              <Col span={12}>
-                                <Text>{list.label}</Text>
-                                <Paragraph
-                                  type="secondary"
-                                  italic
-                                  style={{ fontSize: "12px" }}
-                                >
-                                  {list.note && `(${list.note})`}
-                                </Paragraph>
-                              </Col>
-                              <Col
-                                span={12}
-                                className="my-2"
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  alignItems: "center",
-                                }}
-                              >
+                            <div className="lg-row" key={list.field}>
+                              <div className="lg-label">
+                                <div className="lg-label__title">
+                                  {list.label}
+                                </div>
+                                {list.note && (
+                                  <div className="lg-label__note">
+                                    {list.note}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="lg-actions">
                                 {list.element === "form" && (
                                   <Space align="start">
                                     <Form.Item
@@ -814,9 +942,8 @@ const ReportForm = () => {
                                           template={list.template}
                                           reportId={reportId}
                                           formType={formType}
-                                          updData={form.getFieldValue(
-                                            list.field
-                                          )}
+                                          parentForm={form}
+                                          onSave={updateReportFieldHandler}
                                         />
                                       </>
                                     </Form.Item>
@@ -917,42 +1044,41 @@ const ReportForm = () => {
                                     )}
                                   </>
                                 )}
-                              </Col>
-                            </Fragment>
+                              </div>
+                            </div>
                           ))}
                           {formType != "view" && (
-                            <>
-                              <Col span={12}>
+                            <div className="lg-row lg-row--add">
+                              <div className="lg-label">
                                 <Input
                                   placeholder="Введите название"
                                   onChange={(e) =>
                                     setListingField(e.target.value)
                                   }
                                 />
-                              </Col>
-                              <Col span={12}>
+                              </div>
+                              <div className="lg-actions">
                                 <Button
                                   icon={<PlusOutlined />}
                                   style={{
                                     width: "155px",
                                     textAlign: "start",
-                                    marginRight: "1rem",
                                   }}
                                   onClick={addListingField}
                                 >
                                   Добавить поле
                                 </Button>
-                              </Col>
-                            </>
+                              </div>
+                            </div>
                           )}
-                        </Row>
+                        </div>
                       )}
                     </Col>
                   )
                 )}
             </Row>
 
-            <Row justify="space-between" align="middle">
+            <Row justify="space-between" align="middle" className="form-footer">
               <Col className="px-2">
                 {edsData && (
                   <Popover
@@ -968,6 +1094,25 @@ const ReportForm = () => {
               {formType != "view" && (
                 <Col className="px-2">
                   <Space>
+                    {saveState.status === "saving" && (
+                      <Text type="secondary">
+                        <SyncOutlined spin /> Сохранение…
+                      </Text>
+                    )}
+                    {saveState.status === "saved" && (
+                      <Text type="secondary">
+                        <CheckCircleOutlined /> Сохранено в{" "}
+                        {saveState.time.toLocaleTimeString("ru-RU", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </Text>
+                    )}
+                    {saveState.status === "error" && (
+                      <Text type="danger">
+                        <ExclamationCircleOutlined /> Ошибка сохранения
+                      </Text>
+                    )}
                     <Button onClick={back}>Назад</Button>
                     <Button
                       type="primary"

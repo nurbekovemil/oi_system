@@ -1,0 +1,1585 @@
+/*
+ * Новый визуальный слой поверх шаблона Muse.
+ * Подключается последним (после main.css и responsive.css), поэтому
+ * переопределяет стили шаблона. Цвета — через переменные ниже.
+ */
+:root {
+  --brand: #57b6c0;
+  --brand-strong: #2f8f9a;
+  --brand-soft: #e8f6f7;
+  --page-bg: #f4f7fa;
+  --surface: #ffffff;
+  --border: #e8edf2;
+  --text: #1f2a37;
+  --text-secondary: #6b7785;
+  --radius-lg: 14px;
+}
+
+body {
+  background: var(--page-bg);
+  color: var(--text);
+}
+
+/* ---------- Каркас: на всю ширину вместо колонки 1600px по центру ---------- */
+.layout-dashboard.ant-layout {
+  background: var(--page-bg);
+  min-height: 100vh;
+  /* overflow-x: hidden/auto у шаблона делает контейнер прокрутки и ломает
+     position: sticky у меню; clip обрезает так же, но без этого */
+  overflow: visible;
+  overflow-x: clip;
+}
+
+@media (min-width: 1600px) {
+  .layout-dashboard.ant-layout.ant-layout-has-sider {
+    width: auto;
+    margin: 0;
+  }
+  .layout-dashboard .content-ant {
+    width: auto !important;
+    max-width: none;
+    margin: 0 !important;
+  }
+}
+
+.layout-dashboard .content-ant {
+  padding: 4px 28px 0 28px;
+}
+
+/* ---------- Боковое меню ---------- */
+.layout-dashboard .ant-layout-sider.sider-primary {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f8f9 100%) !important;
+  border-right: 1px solid var(--border);
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100vh !important;
+  position: sticky;
+  top: 0;
+}
+
+.sidenav {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 22px 14px 18px;
+}
+
+.sidenav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 22px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.sidenav-brand:hover {
+  color: var(--text);
+}
+
+.sidenav-brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.layout-dashboard .sider-primary .ant-menu.sidenav-menu {
+  background: transparent;
+  border: none;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .ant-menu-item {
+  height: auto !important;
+  line-height: normal !important;
+  margin: 2px 0 !important;
+  padding: 0 !important;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .ant-menu-item::after {
+  display: none;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #3b4754;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+  box-shadow: none;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-link:hover {
+  background: #f0f4f7;
+  color: var(--text);
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-icon {
+  display: inline-flex;
+  width: 22px;
+  height: auto;
+  justify-content: center;
+  font-size: 19px;
+  color: #8a96a3;
+  background: transparent !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-icon svg path {
+  fill: currentColor !important;
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand);
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-icon {
+  color: var(--brand-strong);
+}
+
+.sidenav-stat {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.sidenav-stat-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.sidenav-stat-label .anticon {
+  color: var(--brand);
+  margin-right: 4px;
+}
+
+.sidenav-stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--brand-strong);
+}
+
+/* ---------- Шапка ---------- */
+.layout-dashboard .ant-affix .ant-layout-header,
+.layout-dashboard .ant-layout-header {
+  background: var(--page-bg);
+  border-bottom: 1px solid transparent;
+  margin: 0;
+  padding: 14px 28px;
+  border-radius: 0;
+}
+
+.layout-dashboard .ant-affix .ant-layout-header {
+  border-bottom-color: var(--border);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-header-toggler.ant-btn {
+  display: none;
+}
+
+@media (max-width: 991px) {
+  .app-header-toggler.ant-btn {
+    display: inline-flex;
+  }
+}
+
+.app-header .ant-btn.app-header-icon-btn,
+.app-header .ant-btn.app-header-toggler {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  color: #4b5866;
+}
+
+.app-header .ant-btn.app-header-icon-btn svg,
+.app-header .ant-btn.app-header-toggler svg {
+  margin: 0;
+  font-size: 18px;
+}
+
+.app-header .ant-btn.app-header-icon-btn:hover {
+  background: #e9eef3;
+}
+
+.app-header-search {
+  flex: 1;
+  max-width: 420px;
+}
+
+.app-header .header-search.ant-input-affix-wrapper {
+  height: 40px;
+  border-radius: 10px;
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.app-header .header-search .ant-input-prefix {
+  color: #8a96a3;
+  margin-right: 8px;
+}
+
+.app-header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-header-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+}
+
+.app-header-user:hover {
+  border-color: #cfd8e1;
+}
+
+.app-header-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.app-header-name {
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header-caret {
+  font-size: 10px;
+  color: #8a96a3;
+}
+
+@media (max-width: 576px) {
+  .app-header-name,
+  .app-header-caret {
+    display: none;
+  }
+  .app-header-user {
+    padding: 0 4px;
+  }
+}
+
+/* ---------- Страница: заголовок над карточкой ---------- */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 4px 0 18px;
+}
+
+.page-head h2.ant-typography.page-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.page-head .ant-btn-lg {
+  height: 44px;
+  border-radius: 10px;
+  padding: 0 20px;
+  font-size: 14px;
+  line-height: 44px;
+}
+
+/* Карточка и вкладки */
+/* Карточки во всей системе — без теней, только тонкая рамка */
+.layout-dashboard .ant-card.criclebox {
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.ant-card.criclebox.page-card {
+  border-radius: var(--radius-lg);
+}
+
+.page-card .ant-card-head {
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+}
+
+/* Заголовка у карточки нет, только вкладки — пустую обёртку (min-height 72px у шаблона) прячем */
+.page-card .ant-card-head-wrapper:empty {
+  display: none;
+}
+
+.page-card .ant-card-head {
+  min-height: 0;
+}
+
+.page-card .ant-card-head .ant-tabs-nav {
+  margin-bottom: 0;
+}
+
+.page-card .ant-tabs-tab {
+  padding: 16px 0;
+  font-size: 15px;
+}
+
+.page-card .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+
+.page-card .ant-tabs-ink-bar {
+  background: var(--brand);
+  height: 3px !important;
+  border-radius: 3px 3px 0 0;
+}
+
+.page-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.page-tab-count {
+  margin-left: 8px;
+  padding: 0 8px;
+  min-width: 24px;
+  height: 22px;
+  line-height: 22px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Фильтры — светлая панель над таблицей */
+.page-card .reports-filters {
+  margin: 20px 24px 8px !important;
+  padding: 14px 16px 16px !important;
+  background: #f7f9fb;
+  border: 1px solid var(--border);
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 12px;
+}
+
+.page-card .reports-filter-label {
+  color: #4b5866;
+  font-weight: 500;
+}
+
+.page-card .reports-filters .ant-select-selector,
+.page-card .reports-filters .ant-picker {
+  border-radius: 8px !important;
+  border-color: var(--border) !important;
+  background: #fff !important;
+}
+
+/* Таблица */
+.page-card .ant-table-thead > tr > th {
+  background: #f7f9fb;
+  color: #6b7785;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-card .ant-table-tbody > tr > td {
+  border-bottom: 1px solid #f0f3f6;
+  font-size: 13px;
+}
+
+.page-card .ant-table-tbody > tr:hover > td {
+  background: #f9fbfc;
+}
+
+.page-card .ant-table-tbody .avatar-info h5 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Пагинация */
+.page-card .ant-pagination {
+  padding: 0 24px;
+}
+
+.page-card .ant-pagination-item,
+.page-card .ant-pagination-prev .ant-pagination-item-link,
+.page-card .ant-pagination-next .ant-pagination-item-link {
+  border-radius: 8px;
+  border-color: var(--border);
+}
+
+.page-card .ant-pagination-item-active {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.page-card .ant-pagination-item-active a {
+  color: #fff;
+}
+
+/* Подвал */
+.layout-dashboard .ant-layout-footer {
+  background: transparent;
+  padding: 12px 28px 24px;
+  color: var(--text-secondary);
+}
+
+/* =====================================================================
+ * Отступы — единая шкала для всей системы.
+ * 8 / 12 / 16 / 24 / 32. Внутренний отступ карточки — 24 (--inset),
+ * поля страницы — 16 (--gutter, как у бокового меню), промежуток между блоками — 24.
+ * Секция стоит в конце файла и переопределяет значения выше.
+ * ===================================================================== */
+:root {
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --inset: 24px;
+  --gutter: 16px;
+}
+
+/* Поля страницы: шапка и контент начинаются на одной линии */
+.layout-dashboard .ant-affix .ant-layout-header,
+.layout-dashboard .ant-layout-header {
+  padding: var(--space-4) var(--gutter);
+}
+
+.layout-dashboard .content-ant {
+  margin: 0; /* шаблон добавлял ещё 20px по бокам */
+  padding: var(--space-2) var(--gutter) 0;
+}
+
+.layout-dashboard .ant-layout-footer {
+  margin: 0;
+  padding: var(--space-2) var(--gutter) var(--space-5);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --gutter: 16px;
+    --inset: 16px;
+  }
+}
+
+/* Боковое меню */
+.sidenav {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+}
+
+.sidenav-brand {
+  padding: 0 var(--space-3) var(--space-5);
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-link {
+  padding: var(--space-3) var(--space-3);
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link::before {
+  left: calc(-1 * var(--space-4));
+}
+
+.sidenav-stat {
+  padding: var(--space-4);
+}
+
+/* Заголовок страницы */
+.page-head {
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+/* Карточки во всей системе: шапка и тело с одинаковым отступом,
+   чтобы заголовок и содержимое стояли на одной вертикали */
+.layout-dashboard .ant-card .ant-card-head {
+  padding: 0 var(--inset);
+  min-height: 56px;
+}
+
+.layout-dashboard .ant-card .ant-card-body {
+  padding: var(--inset);
+}
+
+.layout-dashboard .ant-card.tablespace .ant-card-body,
+.layout-dashboard .ant-card.page-card .ant-card-body {
+  padding: 0;
+}
+
+.layout-dashboard .ant-card.page-card .ant-card-head {
+  min-height: 0;
+}
+
+.layout-dashboard .ant-card.criclebox {
+  margin-bottom: var(--space-5);
+}
+
+/* Таблицы во всей системе: первая и последняя колонка — на отступе карточки */
+.layout-dashboard .ant-table-thead > tr > th,
+.layout-dashboard .ant-table-tbody > tr > td {
+  padding: 14px var(--space-4);
+}
+
+.layout-dashboard .ant-table-thead > tr > th:first-child,
+.layout-dashboard .ant-table-tbody > tr > td:first-child {
+  padding-left: var(--inset);
+}
+
+.layout-dashboard .ant-table-thead > tr > th:last-child,
+.layout-dashboard .ant-table-tbody > tr > td:last-child {
+  padding-right: var(--inset);
+}
+
+.layout-dashboard .ant-table-pagination.ant-pagination {
+  margin: var(--space-4) var(--inset) var(--space-5);
+  padding: 0;
+}
+
+.page-card .reports-filters {
+  margin: var(--space-5) var(--inset) var(--space-4) !important;
+  padding: var(--space-4) var(--space-2) !important;
+}
+
+.page-card .reports-filter-label {
+  margin-bottom: 6px;
+}
+
+/* Шаблон добавляет обёртке шапки карточки ещё 8px — заголовок уезжал
+   правее таблицы */
+.layout-dashboard .ant-card .ant-card-head-wrapper {
+  padding: 0;
+}
+
+/* Вкладки в шапке карточки документов: antd сдвигает их вниз на -17px,
+   и полоска активной вкладки оказывалась ниже линии шапки. Ставим вкладки
+   ровно на линию, а свою вторую линию у вкладок убираем. */
+.page-card .ant-card-head .ant-card-head-tabs {
+  margin-bottom: -1px;
+}
+
+.page-card .ant-card-head .ant-tabs-top > .ant-tabs-nav::before {
+  border-bottom: none;
+}
+
+/* Боковое меню шире: 360px (ширина задаётся и в Main.js у Sider/Drawer) */
+.layout-dashboard .ant-layout-sider.sider-primary {
+  width: 360px;
+}
+
+/* Иконки меню — на мягкой плитке, у активного пункта плитка бирюзовая */
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-link {
+  gap: 14px;
+  padding: 8px 12px;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-icon {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px;
+  align-items: center;
+  border-radius: 10px;
+  background: #eef3f6 !important;
+  color: #5b6876;
+  font-size: 18px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.layout-dashboard .sider-primary .sidenav-menu .sidenav-link:hover .sidenav-icon {
+  background: #e3ecf0 !important;
+  color: var(--brand-strong);
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-icon {
+  background: var(--brand) !important;
+  color: #fff;
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link::before {
+  top: 12px;
+  bottom: 12px;
+}
+
+/* На экранах уже 992px меню сворачивается (collapsedWidth=0) и открывается
+   кнопкой-гамбургером в выезжающей панели — свёрнутое не должно занимать место */
+.layout-dashboard .ant-layout-sider.sider-primary.ant-layout-sider-zero-width {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  flex: 0 0 0 !important;
+  border-right: none;
+  overflow: hidden;
+}
+
+/* Выезжающее меню на узких экранах: без внутренних отступов, чтобы не было
+   второй полосы прокрутки */
+.drawer-sidebar .ant-drawer-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.drawer-sidebar .ant-layout-sider.sider-primary {
+  height: 100vh !important;
+}
+
+/* Карточки на всех страницах — без теней, с тонкой рамкой (как в документах).
+   !important перебивает и тени шаблона, и тени, заданные в style={{}} */
+.layout-dashboard .content-ant .ant-card {
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* Вкладки документов: оранжевый счётчик, когда есть что обработать */
+.page-tab-count.is-accent {
+  background: #fa8c16;
+}
+
+.ant-tabs-tab:not(.ant-tabs-tab-active) .page-tab-count:not(.is-accent) {
+  background: #eef3f6;
+  color: #5b6876;
+}
+
+/* Документы: шрифты таблицы и фильтров крупнее */
+.page-card .ant-table-tbody .avatar-info h5,
+.page-card .ant-table-tbody .avatar-info h5 a {
+  font-size: 17px;
+}
+
+.page-card .ant-table-tbody .avatar-info .ant-typography-secondary {
+  font-size: 14px;
+}
+
+.page-card .ant-table-tbody .author-info p {
+  font-size: 16px;
+}
+
+.page-card .ant-table-tbody .ant-tag {
+  font-size: 14px;
+  line-height: 24px;
+  padding: 0 8px;
+}
+
+.page-card .ant-table-tbody .ant-btn {
+  font-size: 14px;
+}
+
+.page-card .ant-table-thead > tr > th {
+  font-size: 13px;
+}
+
+.page-card .reports-filter-label {
+  font-size: 13px;
+}
+
+.page-card .reports-filters .ant-select,
+.page-card .reports-filters .ant-picker-input > input {
+  font-size: 15px;
+}
+
+/* Документы: тип документа и компания обрезаются по ширине колонки, а не по 35 символам */
+.page-card .ant-table-tbody .ant-avatar-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.page-card .ant-table-tbody .ant-avatar-group > .ant-avatar {
+  flex: 0 0 auto;
+}
+
+.page-card .ant-table-tbody .avatar-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.page-card .ant-table-tbody .avatar-info-text {
+  min-width: 0;
+}
+
+/* Колонка «Документ»: компания (ссылка на отчёт), под ней тип с периодом — по строке
+   на каждое, длинное обрезается «…», полное — в подсказке */
+.page-card .ant-table-tbody .avatar-info h5,
+.page-card .ant-table-tbody .avatar-info .ant-typography-secondary {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+
+.page-card .ant-table-tbody .report-type-line {
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* Документы: таблица (tableLayout fixed) всегда вписывается в карточку — нижний
+   скролл не нужен. Остаётся только на телефонах, где колонки не помещаются. */
+@media (min-width: 768px) {
+  .page-card .table-responsive {
+    overflow-x: hidden;
+  }
+}
+
+/* Документы: колонка «Компания» — обычный текст, до двух строк, дальше «…» */
+.page-card .report-company-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #1f2a37;
+}
+
+/* На экранах уже 1600px шесть колонок тесно — прячем декоративную иконку
+   документа, чтобы типу документа досталось больше места */
+@media (max-width: 1599px) {
+  .page-card .ant-table-tbody .ant-avatar-group > .shape-avatar {
+    display: none;
+  }
+  .page-card .ant-table-tbody .ant-avatar-group > .avatar-info {
+    margin-left: 0;
+  }
+}
+
+/* Колокольчик в шапке: выпадающий список уведомлений */
+.notice-panel {
+  width: 380px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgba(15, 30, 45, 0.12);
+  overflow: hidden;
+}
+
+.notice-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2a37;
+}
+
+.notice-panel-count {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fa8c16;
+  color: #fff;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.notice-panel-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.notice-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notice-item:hover {
+  background: var(--brand-soft);
+}
+
+.notice-item-icon {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.notice-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.notice-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1890ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notice-item-meta {
+  font-size: 13px;
+  color: #5b6876;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notice-item-time {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: #8c96a3;
+  white-space: nowrap;
+}
+
+.notice-panel .ant-empty {
+  margin: var(--space-5) 0;
+}
+
+.notice-panel-all {
+  display: block;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: #f7f9fb;
+  color: var(--brand-strong);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notice-panel-all:hover {
+  background: var(--brand-soft);
+}
+
+@media (max-width: 480px) {
+  .notice-panel {
+    width: calc(100vw - 32px);
+  }
+}
+
+/* ---------- Просмотр отчёта: лист A4 ---------- */
+
+/* Страница отчёта: карточка без рамки и фона — заголовок с кнопками
+   отдельной плашкой, лист лежит прямо на фоне страницы */
+.layout-dashboard .ant-card.criclebox.report-view-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.layout-dashboard .ant-card.criclebox.report-view-card > .ant-card-head {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* Плашка страницы: тип отчёта, компания, даты */
+.report-view-card .ant-card-head-title {
+  padding: 14px 0;
+  white-space: normal;
+}
+
+.report-view-card .rv-pagebar-title {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.report-view-card .rv-pagebar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* Разделитель «·» между частями */
+.report-view-card .rv-pagebar-meta > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: #b0b8c1;
+}
+
+.layout-dashboard .ant-card.criclebox.report-view-card > .ant-card-body {
+  background: transparent;
+  padding: 24px 0 8px;
+}
+
+/* Лист шириной A4 (210 мм), поля 18 мм по бокам — для просмотра,
+   создания и редактирования отчёта */
+.report-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 16mm 18mm;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 18px rgba(31, 42, 55, 0.08);
+  color: var(--text);
+}
+
+/* Квитанция: тот же лист A4, бланк биржи во всю ширину */
+.receipt-sheet {
+  min-height: 297mm;
+}
+
+.receipt-sheet .receipt-letterhead {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media print {
+  .receipt-sheet {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+}
+
+/* При просмотре — полная высота листа A4 */
+.report-view {
+  min-height: 297mm;
+}
+
+/* Единая шкала листа.
+   Отступы: 4 / 8 / 16 / 24 / 32 px.
+   Текст: заголовок 20, раздел 15, значение 15, подпись поля 13, служебный 11. */
+
+/* Шапка: логотип биржи + название отчёта */
+.report-view .rv-header {
+  margin-bottom: 8px;
+}
+
+.report-view .rv-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--brand);
+}
+
+.report-view .rv-brand img {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.report-view .rv-brand-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Надписи в цвет логотипа */
+.report-view .rv-brand-name {
+  color: var(--brand-strong);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.report-view .rv-brand-sub {
+  margin-top: 2px;
+  color: var(--brand-strong);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.report-view .rv-heading {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-view .rv-title {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.report-view .rv-company {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Поля: подпись над значением */
+.report-view .rv-field {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-view .rv-label {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.report-view .rv-value {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Числа того же размера, что и текст, — выделены только насыщенностью */
+.report-view .rv-value--num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.report-view .rv-value--empty {
+  color: #b0b8c1;
+}
+
+/* Колонки сетки формы: без лишних боковых отступов на листе */
+.report-view form > .ant-row > .ant-col.px-2 {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Поля по два в ряд: зазор между колонками пары */
+.report-view form > .ant-row > .ant-col.rv-half-left {
+  padding-right: 12px !important;
+}
+
+.report-view form > .ant-row > .ant-col.rv-half-right {
+  padding-left: 12px !important;
+}
+
+/* Нижние линии пары на одном уровне */
+.report-view .rv-half-left > .rv-field,
+.report-view .rv-half-right > .rv-field {
+  height: 100%;
+}
+
+@media (max-width: 767px) {
+  .report-view form > .ant-row > .ant-col.rv-half-left,
+  .report-view form > .ant-row > .ant-col.rv-half-right {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
+
+/* Нередактируемые ячейки сетки в форме редактирования */
+.report-sheet .rv-static {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 6px;
+  background: #f7f9fb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: normal;
+}
+
+/* Заголовки разделов внутри отчёта */
+.report-view form h1.ant-typography,
+.report-view form h2.ant-typography,
+.report-view form h3.ant-typography,
+.report-view form h4.ant-typography,
+.report-view form h5.ant-typography {
+  margin: 32px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Подпись ЭЦП внизу листа: в тон полям, без пунктира */
+.report-view form > .ant-row:last-child {
+  margin-top: 24px;
+}
+
+.report-view form > .ant-row:last-child .px-2 {
+  padding-left: 0 !important;
+}
+
+.report-view form > .ant-row:last-child .ant-btn.ant-btn-dashed {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  background: #f7f9fb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.report-view form > .ant-row:last-child .ant-btn.ant-btn-dashed .anticon {
+  margin: 0;
+  color: var(--brand-strong);
+}
+
+/* Разбиение на листы (useSheetPagination): промежуток между листами и номер */
+.report-view .pg-gap {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  z-index: 2;
+  /* Фон сливается с подложкой; лёгкая тень только в ширину листа
+     (полоса шире листа на 40px с каждой стороны, чтобы закрыть его тень) */
+  background:
+    linear-gradient(rgba(31, 42, 55, 0.07), transparent 5px) center top /
+      calc(100% - 80px) 100% no-repeat,
+    linear-gradient(transparent calc(100% - 5px), rgba(31, 42, 55, 0.07))
+      center top / calc(100% - 80px) 100% no-repeat,
+    var(--page-bg);
+  pointer-events: none;
+}
+
+.report-view .pg-num {
+  position: absolute;
+  right: 18mm;
+  z-index: 2;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (max-width: 860px) {
+  .report-sheet,
+  .report-view {
+    min-height: 0;
+    padding: 20px 16px;
+  }
+}
+
+@media print {
+  .report-view {
+    max-width: none;
+    min-height: 0 !important;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .report-view .rv-brand {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-view .rv-header,
+  .report-view .rv-field,
+  .report-view .ant-table-tbody > tr {
+    break-inside: avoid;
+  }
+  .report-view form h1.ant-typography,
+  .report-view form h2.ant-typography,
+  .report-view form h3.ant-typography,
+  .report-view form h4.ant-typography,
+  .report-view form h5.ant-typography {
+    break-after: avoid;
+  }
+  /* Экранное разбиение на листы в печать не попадает */
+  .report-view .pg-gap,
+  .report-view .pg-num,
+  .report-view .pg-spacer {
+    display: none !important;
+  }
+  .report-view [data-pg-push] {
+    margin-top: 0 !important;
+  }
+}
+
+/* Список отчётов: колонка «Период» (Приложение 2-1, листинговый) */
+.report-period-cell {
+  color: var(--text);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+/* Список отчётов на широких экранах: колонка «Документ» не забирает всё
+   свободное место — остаток делится между остальными колонками.
+   Ширины в px из columns (NewReports.js) остаются для экранов поуже. */
+@media (min-width: 1900px) {
+  .reports-table colgroup col:nth-child(1) { width: 34% !important; }
+  .reports-table colgroup col:nth-child(2) { width: 14% !important; }
+  .reports-table colgroup col:nth-child(3) { width: 18% !important; }
+  .reports-table colgroup col:nth-child(4) { width: 13% !important; }
+  .reports-table colgroup col:nth-child(5) { width: 7% !important; }
+  .reports-table colgroup col:nth-child(6) { width: 14% !important; }
+}
+
+/* Выбор типа документа при создании */
+.doc-types__body {
+  max-width: 860px;
+}
+
+.doc-types__search {
+  max-width: 420px;
+  margin-bottom: 28px;
+}
+
+.doc-types__loading {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.doc-types__group + .doc-types__group {
+  margin-top: 36px;
+}
+
+.doc-types__group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-left: 12px;
+  border-left: 4px solid var(--brand);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.doc-types__count {
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* Список: одна колонка в общей рамке, строки разделены линией */
+.doc-types__grid {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #d6e0e8;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(31, 42, 55, 0.06);
+}
+
+.doc-type-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 20px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.doc-type-card:last-child {
+  border-bottom: none;
+}
+
+/* Полоса слева при наведении */
+.doc-type-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--brand);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.doc-type-card:hover:not(:disabled),
+.doc-type-card:focus-visible {
+  background: var(--brand-soft);
+  outline: none;
+}
+
+.doc-type-card:hover:not(:disabled)::before,
+.doc-type-card:focus-visible::before,
+.doc-type-card.is-pending::before {
+  opacity: 1;
+}
+
+.doc-type-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.doc-type-card.is-pending {
+  background: var(--brand-soft);
+  cursor: progress;
+}
+
+.doc-type-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 20px;
+}
+
+.doc-type-card__title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Кнопка «Выбрать» справа */
+.doc-type-card__arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  color: var(--brand-strong);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+
+.doc-type-card:hover:not(:disabled) .doc-type-card__arrow,
+.doc-type-card.is-pending .doc-type-card__arrow {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* Листинговый отчёт: список документов (подпись слева, действия справа) */
+.lg-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+  margin-bottom: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.lg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  min-height: 60px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lg-label__title {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.lg-label__note {
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.lg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Убираем стандартный нижний отступ Form.Item внутри строки */
+.lg-actions .ant-form-item {
+  margin-bottom: 0 !important;
+}
+
+.lg-actions .ant-upload-list {
+  max-width: 100%;
+}
+
+.lg-row--add {
+  border-bottom: none;
+  padding-top: 16px;
+}
+
+/* Подвал формы: отделён от полей */
+.form-footer {
+  margin-top: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .lg-row {
+    grid-template-columns: 1fr;
+    row-gap: 8px;
+  }
+}
+
+/* Публичная страница отчёта: тот же лист A4, что и в кабинете */
+.public-report .ant-card.criclebox.report-view-card {
+  margin-bottom: 8px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.public-report .ant-card.criclebox.report-view-card > .ant-card-head {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.public-report .ant-card.criclebox.report-view-card > .ant-card-body {
+  background: transparent;
+  padding: 24px 0 8px;
+}
+
+/* Логотип в шапке публичной страницы — фиксированная ширина */
+.public_logo img {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Выбранное значение в Select — тёмным, подсказка (placeholder) остаётся серой.
+   Перебивает общее правило .ant-select-selector span { color: #8c8c8c } */
+.ant-select-selector .ant-select-selection-item {
+  color: var(--text) !important;
+}
+
+.ant-select-selector .ant-select-selection-placeholder {
+  color: #a3acb6 !important;
+  font-weight: 500 !important;
+}
+
+/* Активный фильтр (выбрано не «Все») — бирюзовая рамка и текст */
+.page-card .reports-filters .filter-active .ant-select-selector {
+  border-color: var(--brand) !important;
+  background: var(--brand-soft) !important;
+}
+
+.page-card .reports-filters .filter-active .ant-select-selection-item {
+  color: var(--brand-strong) !important;
+}

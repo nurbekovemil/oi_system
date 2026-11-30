@@ -1,5 +1,9 @@
-export function flatten(value, acc = {}, prefix = "") {
+export function flatten(value, acc = {}, prefix = "", seen = new WeakSet()) {
   if (value == null) return acc;
+  if (typeof value === "object") {
+    if (seen.has(value)) return acc;
+    seen.add(value);
+  }
   if (Array.isArray(value)) {
     value.forEach((item, i) => {
       const rdnKey =
@@ -11,14 +15,14 @@ export function flatten(value, acc = {}, prefix = "") {
       if (item && typeof item === "object" && rdnKey) {
         acc[rdnKey] = item.value ?? item.val ?? item.text ?? "";
       } else {
-        flatten(item, acc, prefix ? `${prefix}.${i}` : String(i));
+        flatten(item, acc, prefix ? `${prefix}.${i}` : String(i), seen);
       }
     });
     return acc;
   }
   if (typeof value === "object") {
     Object.entries(value).forEach(([key, val]) => {
-      if (val && typeof val === "object") flatten(val, acc, key);
+      if (val && typeof val === "object") flatten(val, acc, key, seen);
       else acc[prefix ? `${prefix}.${key}` : key] = val;
     });
     return acc;
@@ -296,8 +300,8 @@ export function bytesToPem(bytes) {
   return `-----BEGIN CERTIFICATE-----\n${btoa(bin)}\n-----END CERTIFICATE-----`;
 }
 
-export function certBodyToPem(body) {
-  if (!body) return "";
+export function certBodyToPem(body, depth = 0) {
+  if (!body || depth > 4) return "";
   if (typeof body === "string") {
     if (/BEGIN CERTIFICATE/.test(body)) return body;
     const compact = body.replace(/\s/g, "");
@@ -314,7 +318,10 @@ export function certBodyToPem(body) {
     const bytes = body instanceof Uint8Array ? body : Uint8Array.from(body);
     return bytesToPem(bytes);
   }
-  return certBodyToPem(body.cert || body.certificate || body.body || body.result);
+  return certBodyToPem(
+    body.cert || body.certificate || body.body || body.result,
+    depth + 1
+  );
 }
 
 export function readPemFields(pem) {

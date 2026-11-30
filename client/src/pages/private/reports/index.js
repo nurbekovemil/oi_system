@@ -1,15 +1,11 @@
-import { useState } from "react";
-
-import { Row, Col, Card, Button } from "antd";
-import {
-  PlusOutlined,
-  BarsOutlined,
-  ContainerOutlined,
-} from "@ant-design/icons";
-import { Link } from "react-router-dom";
+import { Card, Button, Typography } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { Link, useSearchParams } from "react-router-dom";
 import NewReports from "../../../components/report/NewReports";
 import OldReports from "../../../components/report/OldReports";
-import { useSelector } from "react-redux";
+import { useGetReportsQuery } from "../../../store/services/report-service";
+
+const { Title } = Typography;
 
 // через класс или id не работает стили так как шаблон стили загружает динамически
 const btnStyle = {
@@ -17,73 +13,98 @@ const btnStyle = {
   borderColor: "#57b6c0",
 };
 
-const tabList = [
-  {
-    key: "new",
-    tab: (
-      <span>
-        <BarsOutlined />
-        Новые документы
-      </span>
-    ),
-  },
-  {
-    key: "old",
-    tab: (
-      <span>
-        <ContainerOutlined />
-        Архив
-      </span>
-    ),
-  },
-];
+const ACCEPTED_STATUS_ID = 4;
+const TABS = ["processing", "accepted", "old"];
 
-const contentList = {
-  new: <NewReports />,
-  old: <OldReports />,
-};
+const formatCount = (data) =>
+  data?.count != null ? data.count.toLocaleString("ru-RU") : null;
 
 function Reports() {
-  const [activeTab, setActiveTab] = useState("new");
-  const { user } = useSelector((state) => state.auth);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Вкладка хранится в адресе, чтобы после просмотра документа вернуться на неё
+  const activeTab = TABS.includes(searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "processing";
+
+  const { data: processingData } = useGetReportsQuery({
+    page: 1,
+    limit: 1,
+    excludeStatusId: ACCEPTED_STATUS_ID,
+  });
+
   const onTabChange = (key) => {
-    setActiveTab(key);
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", key);
+    // страница и статус у каждой вкладки свои
+    next.delete("page");
+    next.delete("statusId");
+    setSearchParams(next, { replace: true });
   };
+
+  const renderTab = (label, count, accent) => (
+    <span className="page-tab">
+      {label}
+      {count != null && (
+        <span className={`page-tab-count${accent ? " is-accent" : ""}`}>
+          {count}
+        </span>
+      )}
+    </span>
+  );
+
+  const processingCount = formatCount(processingData);
+  const tabList = [
+    {
+      key: "processing",
+      tab: renderTab(
+        "На обработке",
+        processingCount,
+        processingData?.count > 0
+      ),
+    },
+    {
+      key: "accepted",
+      tab: renderTab("Принятые"),
+    },
+    {
+      key: "old",
+      tab: renderTab("Архив"),
+    },
+  ];
+
+  const content = {
+    processing: <NewReports key="processing" scope="processing" />,
+    accepted: <NewReports key="accepted" scope="accepted" />,
+    old: <OldReports />,
+  };
+
   return (
-    <>
-      <div className="tabled">
-        <Row gutter={[24, 0]}>
-          <Col span={24}>
-            <Card
-              bordered={false}
-              className="criclebox tablespace mb-24"
-              title="Список документов"
-              tabList={tabList}
-              onTabChange={(key) => {
-                onTabChange(key);
-              }}
-              extra={
-                (
-                  <Link to="/dashboard/reports/types">
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      style={{
-                        ...btnStyle,
-                      }}
-                    >
-                      Создать документ
-                    </Button>
-                  </Link>
-                )
-              }
-            >
-              <div className="table-responsive">{contentList[activeTab]}</div>
-            </Card>
-          </Col>
-        </Row>
+    <div className="page">
+      <div className="page-head">
+        <Title level={2} className="page-title">
+          Список документов
+        </Title>
+        <Link to="/dashboard/reports/types">
+          <Button
+            type="primary"
+            size="large"
+            icon={<PlusOutlined />}
+            style={btnStyle}
+          >
+            Создать документ
+          </Button>
+        </Link>
       </div>
-    </>
+      <Card
+        bordered={false}
+        className="criclebox tablespace page-card mb-24"
+        tabList={tabList}
+        activeTabKey={activeTab}
+        onTabChange={onTabChange}
+      >
+        <div className="table-responsive">{content[activeTab]}</div>
+      </Card>
+    </div>
   );
 }
 

@@ -1,16 +1,17 @@
 import { Menu } from "antd";
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutOutlined,
+  DashboardOutlined,
   TeamOutlined,
-  ReconciliationOutlined,
+  FileTextOutlined,
   IdcardOutlined,
   BankOutlined,
-  BookOutlined,
-  AuditOutlined,
+  ReadOutlined,
+  FileProtectOutlined,
 } from "@ant-design/icons";
 import logo from "../../assets/images/oi_logo.png";
 import { useSelector } from "react-redux";
+
 const menuList = [
   {
     path: "/dashboard/profile",
@@ -21,13 +22,13 @@ const menuList = [
   {
     path: "/dashboard",
     label: "Панель управления",
-    icon: <LayoutOutlined />,
+    icon: <DashboardOutlined />,
     role: ["ADMIN", "MODERATOR"],
   },
   {
     path: "/dashboard/reports",
     label: "Документы",
-    icon: <ReconciliationOutlined />,
+    icon: <FileTextOutlined />,
     role: ["ADMIN", "USER", "MODERATOR"],
   },
   {
@@ -45,58 +46,57 @@ const menuList = [
   {
     path: "/dashboard/user-guide",
     label: "Руководство",
-    icon: <BookOutlined />,
+    icon: <ReadOutlined />,
     role: ["ADMIN", "USER", "MODERATOR"],
   },
   {
     path: "/dashboard/regulations",
     label: "Нормативные акты",
-    icon: <AuditOutlined />,
+    icon: <FileProtectOutlined />,
     role: ["ADMIN", "USER", "MODERATOR"],
   },
 ];
-function Sidenav({ color }) {
+
+// Пункт активен и на вложенных страницах: /dashboard/reports/view/... → «Документы».
+// «/dashboard» совпадает только точно, иначе он был бы активен везде.
+const isActivePath = (pathname, path) =>
+  path === "/dashboard"
+    ? pathname === path || pathname === `${path}/`
+    : pathname === path || pathname.startsWith(`${path}/`);
+
+function Sidenav() {
   const { pathname } = useLocation();
   const { user } = useSelector((state) => state.auth);
-  // const isWeakPass = user?.changePass;
-  const menu = menuList
-    .filter((menuItem) => {
-      // Check if any of the user roles match a role in the menu item
-      return user.roles.some((userRole) =>
-        menuItem.role.includes(userRole.title)
-      );
-    })
-    .map((m, i) => ({
-      label: (
-        <Link to={m.path} className={pathname === m.path ? "active" : ""}>
-          <span
-            className="icon"
-            style={{
-              background: pathname === m.path ? color : "",
-            }}
-          >
-            {m.icon}
-          </span>
-          <span className="label">{m.label}</span>
-        </Link>
-      ),
-    }));
+
+  const allowed = menuList.filter((menuItem) =>
+    user.roles.some((userRole) => menuItem.role.includes(userRole.title))
+  );
+  const selected = allowed.find((m) => isActivePath(pathname, m.path));
+
+  const menu = allowed.map((m) => ({
+    key: m.path,
+    label: (
+      <Link to={m.path} className="sidenav-link">
+        <span className="sidenav-icon">{m.icon}</span>
+        <span className="sidenav-label">{m.label}</span>
+      </Link>
+    ),
+  }));
+
   return (
-    <>
-      <div className="brand">
+    <div className="sidenav">
+      <Link to="/dashboard/reports" className="sidenav-brand">
         <img src={logo} alt="" />
-        <div className="brand-title">Центр раскрытия информации</div>
-      </div>
-      <hr />
+        <span>Центр раскрытия информации</span>
+      </Link>
 
       <Menu
-        // theme={!isWeakPass && "dark"}
-        theme={"dark"}
         mode="inline"
         items={menu}
-        // disabled={isWeakPass}
+        selectedKeys={selected ? [selected.path] : []}
+        className="sidenav-menu"
       />
-    </>
+    </div>
   );
 }
 

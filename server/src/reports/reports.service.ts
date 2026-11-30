@@ -80,7 +80,6 @@ export class ReportsService {
     const isAdmin = roles.some((role) =>
       ['ADMIN','MODERATOR'].includes(role.title),
     );
-    console.log(roles)
 
     const queryString = `
     SELECT 
@@ -104,11 +103,14 @@ export class ReportsService {
     (SELECT name FROM tblcompany WHERE kod = tbldocuments.sender) AS company_name
     FROM tbldocuments, users, tblcompany
 	  WHERE users.idcompany = tblcompany.id AND (tbldocuments.sender = tblcompany.kod OR tbldocuments.reciver = tblcompany.kod)
-    ${isAdmin ? ``: `AND users.id = ${userId}`}
+    ${isAdmin ? `` : `AND users.id = :userId`}
     AND tbldocuments.docslayoutid!=28 and tbldocuments.typedoc <> 'Существенный факт (Договор о раскрытии информации)' and tbldocuments.status = 3
     ORDER BY datesend DESC,createdate DESC
     `
-    const [result] = await this.oi_old.query(queryString);
+    // userId передаём параметром, а не подставляем в текст запроса (защита от SQL-инъекций)
+    const [result] = await this.oi_old.query(queryString, {
+      replacements: isAdmin ? {} : { userId },
+    });
     return result;
   }
 
@@ -156,36 +158,41 @@ export class ReportsService {
   }
 
   async updateReport(updateReportDto: UpdateReportDto, file: any) {
-    try {
-      const { content, reportId } = updateReportDto;
-      const report = await this.reportRepository.findByPk(reportId);
+    const { content, reportId } = updateReportDto;
+
+    // Файл сохраняем до транзакции, чтобы не держать блокировку строки во время записи на диск
+    let patch;
+    if (file) {
+      const { name, mimetype } = await this.filesService.createFile(file);
+      const { field, label } = JSON.parse(content);
+      patch = {
+        [field]: [
+          {
+            name,
+            label,
+            url: `${process.env.SERVER_FILE_URL}/reports/static/${name}`,
+            mimetype,
+          },
+        ],
+      };
+    } else {
+      patch = content;
+    }
+
+    // Чтение-слияние-запись в одной транзакции с блокировкой строки (SELECT ... FOR UPDATE):
+    // параллельные запросы к одному отчёту выполняются по очереди и не затирают изменения друг друга
+    return this.reportRepository.sequelize.transaction(async (transaction) => {
+      const report = await this.reportRepository.findByPk(reportId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
       if (!report) {
         throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
       }
-      let parseContent = report.content;
-      let newContent;
-      if (file) {
-        const { name, mimetype } = await this.filesService.createFile(file);
-        const { field, label } = JSON.parse(content);
-        newContent = this.mergeObjects(parseContent, {
-          [field]: [
-            {
-              name,
-              label,
-              url: `${process.env.SERVER_FILE_URL}/reports/static/${name}`,
-              mimetype,
-            },
-          ],
-        });
-      } else {
-        newContent = this.mergeObjects(parseContent, content);
-      }
-      report.content = newContent;
-      report.save();
+      report.content = this.mergeObjects(report.content, patch);
+      await report.save({ transaction });
       return report;
-    } catch (error) {
-      console.log(error);
-    }
+    });
   }
 
   async uploadReportFile(file: any) {
@@ -232,7 +239,16 @@ export class ReportsService {
 
   async getReports(
     { roles, userId, companyId },
-    { limit, page, companyId: filterCompanyId, typeId, statusId, dateFrom, dateTo },
+    {
+      limit,
+      page,
+      companyId: filterCompanyId,
+      typeId,
+      statusId,
+      excludeStatusId,
+      dateFrom,
+      dateTo,
+    },
   ) {
     const { id } = roles[0];
     const isAdmin = roles.some((role) =>
@@ -249,6 +265,13 @@ export class ReportsService {
     const parsedTypeId = Number(typeId);
     const parsedStatusId = Number(statusId);
     const offset = (parsedPage - 1) * parsedLimit;
+    // Статусы, которые нужно скрыть (вкладки «На обработке» / «Принятые»):
+    // excludeStatusId=4 или excludeStatusId=2,4
+    const excludedStatuses = String(excludeStatusId ?? '')
+      .split(',')
+      .map(Number)
+      .filter((status) => Number.isInteger(status) && status > 0);
+    const hasStatusFilter = Number.isInteger(parsedStatusId) && parsedStatusId > 0;
 
     const reportWhere: any = {};
     if (isAdmin) {
@@ -260,16 +283,22 @@ export class ReportsService {
       if (Number.isInteger(parsedTypeId) && parsedTypeId > 0) {
         reportWhere.typeId = parsedTypeId;
       }
-      if (Number.isInteger(parsedStatusId) && parsedStatusId > 0) {
+      if (hasStatusFilter) {
         reportWhere.statusId = parsedStatusId;
+      } else if (excludedStatuses.length > 0) {
+        reportWhere.statusId = (report_status || []).filter(
+          (status) => !excludedStatuses.includes(Number(status)),
+        );
       }
     } else {
       reportWhere.companyId = companyId;
       if (Number.isInteger(parsedTypeId) && parsedTypeId > 0) {
         reportWhere.typeId = parsedTypeId;
       }
-      if (Number.isInteger(parsedStatusId) && parsedStatusId > 0) {
+      if (hasStatusFilter) {
         reportWhere.statusId = parsedStatusId;
+      } else if (excludedStatuses.length > 0) {
+        reportWhere.statusId = { [Op.notIn]: excludedStatuses };
       }
     }
     if (dateFrom || dateTo) {
@@ -311,6 +340,21 @@ export class ReportsService {
       attributes: {
         exclude: ['content', 'createdAt'],
         include: [
+          // Период и год отчётного периода (Приложение 2-1: period/year,
+          // листинговый отчёт: listing_period/listing_year) — для списка,
+          // без выгрузки всего content
+          [
+            sequelize.literal(
+              `COALESCE("Report"."content"->>'period', "Report"."content"->>'listing_period')`,
+            ),
+            'period',
+          ],
+          [
+            sequelize.literal(
+              `COALESCE("Report"."content"->>'year', "Report"."content"->>'listing_year')`,
+            ),
+            'year',
+          ],
           [
             sequelize.fn('TO_CHAR', sequelize.col('send_date'), 'DD-MM-YYYY'),
             'send_date',
