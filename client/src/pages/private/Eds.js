@@ -137,12 +137,10 @@ const Eds = () => {
       );
       await signRutoken({ reportId, hash, cert: currentCert.data }).unwrap();
     } catch (error) {
-      const serverMessage = error?.data?.message;
-      notification.error({
-        message: serverMessage
-          ? String(serverMessage)
-          : rutokenErrorText(plugin, error),
-      });
+      // Ошибки сервера уже показывает message-slice (signRutoken.matchRejected),
+      // здесь показываем только ошибки плагина/токена — иначе уведомление дублируется.
+      if (error?.data || error?.status) return;
+      notification.error({ message: rutokenErrorText(plugin, error) });
     } finally {
       await logoutRutoken(plugin, device);
       setIsSigningRutoken(false);

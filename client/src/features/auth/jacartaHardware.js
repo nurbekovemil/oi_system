@@ -648,7 +648,7 @@ async function ensureJacartaBound(deviceId, pin, { force } = {}) {
   const unbound = await forceUnbind(api, tokenID);
   if (!unbound && (await isJacartaBinded(api, tokenID))) {
     throw new Error(
-      "Не удалось закрыть сессию токена. Выньте токен, вставьте снова и введите PIN."
+      "Не удалось завершить предыдущий сеанс работы с токеном. Пожалуйста, переподключите токен и введите PIN-код повторно."
     );
   }
   const freshApi = await loadJc();
@@ -659,7 +659,7 @@ async function ensureJacartaBound(deviceId, pin, { force } = {}) {
     await forceUnbind(freshApi, tokenID);
     if (/already|binded|logged/i.test(errorBlob(error))) {
       throw new Error(
-        "Не удалось закрыть сессию токена. Выньте токен, вставьте снова и введите PIN."
+        "Не удалось завершить предыдущий сеанс работы с токеном. Пожалуйста, переподключите токен и введите PIN-код повторно."
       );
     }
     throw jcError(error);
@@ -704,7 +704,7 @@ async function signJacarta(deviceId, contID, payload, pin) {
     JC_PIN_TIMEOUT_MS
   );
   const pkcs7 = toPkcs7B64(signed);
-  if (!pkcs7) throw new Error("JaCarta не вернула подпись");
+  if (!pkcs7) throw new Error("Не удалось получить подпись с токена JaCarta. Пожалуйста, повторите попытку.");
   return pkcs7;
 }
 
@@ -727,7 +727,7 @@ export async function loginWithJacarta(deviceId, certId, pin, api, selectedCert)
   const challengeId = challenge?.challengeId;
   const nonce = challenge?.nonce;
   if (!challengeId || !nonce) {
-    throw new Error("Сервер не вернул challenge для подписи");
+    throw new Error("Не удалось подготовить данные для подписи. Пожалуйста, повторите попытку.");
   }
   let cert = selectedCert;
   if (!cert?.id) {
@@ -741,7 +741,7 @@ export async function loginWithJacarta(deviceId, certId, pin, api, selectedCert)
   logJacarta("parsed cert", cert);
   const signature = await signJacarta(deviceId, cert.id, nonce, pin);
   if (!signature) {
-    throw new Error("Токен не вернул подпись");
+    throw new Error("Не удалось получить подпись с токена. Пожалуйста, повторите попытку.");
   }
   const fromPem = identityFromJacartaPem(cert.pem);
   const splitInput = {
@@ -786,7 +786,7 @@ export async function signWithJacarta(deviceId, certId, pin, payload, selectedCe
   cert = { ...cert, ...(await parseJacartaCert(deviceId, cert.id)) };
   const signature = await signJacarta(deviceId, cert.id, payload, pin);
   if (!signature) {
-    throw new Error("Токен не вернул подпись");
+    throw new Error("Не удалось получить подпись с токена. Пожалуйста, повторите попытку.");
   }
   return {
     signature,

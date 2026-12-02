@@ -476,7 +476,7 @@ async function signEnotoken(deviceId, certId, payload, pin) {
     pin,
   });
   const pkcs7 = typeof result === "string" ? result : result?.pkcs7sign;
-  if (!pkcs7) throw new Error("ESMART не вернул PKCS#7");
+  if (!pkcs7) throw new Error("Не удалось получить подпись с токена EnoToken. Пожалуйста, повторите попытку.");
   return pkcs7;
 }
 
@@ -486,7 +486,7 @@ export async function loginWithEnotoken(deviceId, certId, pin, api, selectedCert
   const challengeId = challenge?.challengeId;
   const nonce = challenge?.nonce;
   if (!challengeId || !nonce) {
-    throw new Error("Сервер не вернул challenge для подписи");
+    throw new Error("Не удалось подготовить данные для подписи. Пожалуйста, повторите попытку.");
   }
   let cert = selectedCert;
   if (!cert?.id) {
@@ -506,7 +506,7 @@ export async function loginWithEnotoken(deviceId, certId, pin, api, selectedCert
   cert = { ...cert, ...extractEnotokenIdentity(refreshed) };
   const signature = await signEnotoken(deviceId, cert.id, nonce, pin);
   if (!signature) {
-    throw new Error("Токен не вернул подпись");
+    throw new Error("Не удалось получить подпись с токена. Пожалуйста, повторите попытку.");
   }
   const fromPem = applyEnotokenInns(readPemFields(cert.pem));
   const fromPkcs7 = applyEnotokenInns(readPkcs7Fields(signature));
@@ -562,7 +562,7 @@ export async function signWithEnotoken(deviceId, certId, pin, payload, selectedC
   cert = { ...cert, ...extractEnotokenIdentity(cert) };
   const signature = await signEnotoken(deviceId, cert.id, payload, pin);
   if (!signature) {
-    throw new Error("Токен не вернул подпись");
+    throw new Error("Не удалось получить подпись с токена. Пожалуйста, повторите попытку.");
   }
   return {
     signature,

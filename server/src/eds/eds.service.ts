@@ -127,7 +127,7 @@ export class EdsService {
       throw new HttpException('Неизвестный тип токена', HttpStatus.BAD_REQUEST);
     }
     if (!String(signature || '').trim()) {
-      throw new HttpException('Подпись не получена', HttpStatus.BAD_REQUEST);
+      throw new HttpException('Не удалось получить подпись. Пожалуйста, повторите подписание.', HttpStatus.BAD_REQUEST);
     }
     const report = await this.ReportsService.getReportById(reportId);
     if (!report) {
@@ -137,7 +137,7 @@ export class EdsService {
       const expected = JSON.stringify(report.content ?? {});
       if (payload !== expected) {
         throw new HttpException(
-          'Данные подписи не совпадают с отчётом',
+          'Подписанные данные не совпадают с текущей версией отчёта. Пожалуйста, обновите страницу и подпишите отчёт повторно.',
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -166,25 +166,71 @@ export class EdsService {
   // отчёт за другого человека.
   // Рутокен кладёт ПИН в INN, JaCarta/EnoToken — в personIdnp (а в INN у них
   // ИНН организации, который с ПИН человека не совпадёт).
+  // ПИН у разных УЦ лежит в разных полях (INN, personIdnp, serialNumber, SNILS…),
+  // поэтому ищем его среди всех числовых полей сертификата.
+  private certNumbers(cert): string[] {
+    if (!cert || typeof cert !== 'object') return [];
+    const out = new Set<string>();
+    Object.values(cert).forEach((value) => {
+      if (value == null || typeof value === 'object') return;
+      const parts: string[] = String(value).match(/\d{10,16}/g) || [];
+      parts.forEach((part) => {
+        out.add(part);
+        out.add(part.replace(/^0+/, ''));
+      });
+    });
+    return Array.from(out).filter(Boolean);
+  }
+
+  private nameWords(value: unknown): string[] {
+    return String(value ?? '')
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .split(/[^a-zа-яөүң]+/i)
+      .filter((word) => word.length > 1);
+  }
+
+  // Совпадение по ФИО — запасной вариант, если ПИН в сертификате не найден:
+  // фамилия и имя из профиля должны присутствовать в имени владельца сертификата.
+  private certNameMatches(user, cert): boolean {
+    const last = this.nameWords(user?.lastName)[0];
+    const first = this.nameWords(user?.firstName)[0];
+    if (!last || !first) return false;
+    const certWords = new Set(
+      [cert?.commonName, cert?.surname, cert?.givenName, cert?.name]
+        .flatMap((value) => this.nameWords(value)),
+    );
+    return certWords.has(last) && certWords.has(first);
+  }
+
   private async assertCertOwner(userId: number, cert) {
     const user = await this.UsersService.findUserByPk(userId);
     const userInn = this.digits(user?.inn);
     if (!userInn) {
       throw new HttpException(
-        'В профиле пользователя не указан ПИН — подпись токеном невозможна',
+        'В профиле не указан ПИН. Пожалуйста, заполните его в разделе «Профиль», чтобы подписывать документы токеном.',
         HttpStatus.BAD_REQUEST,
       );
     }
-    const certInns = [cert?.personIdnp, cert?.INN]
-      .map((value) => this.digits(value))
-      .filter(Boolean);
-    if (!certInns.includes(userInn)) {
-      const owner = cert?.commonName ? ` (${cert.commonName})` : '';
-      throw new HttpException(
-        `Сертификат на токене принадлежит другому человеку${owner}. Подпишите своим токеном.`,
-        HttpStatus.FORBIDDEN,
+    const certNumbers = this.certNumbers(cert);
+    const pinMatches =
+      certNumbers.includes(userInn) ||
+      certNumbers.includes(userInn.replace(/^0+/, ''));
+    if (pinMatches) return;
+    if (this.certNameMatches(user, cert)) {
+      this.logger.warn(
+        `[cert-owner] userId=${userId}: ПИН в сертификате не найден, владелец подтверждён по ФИО. Поля сертификата: ${Object.keys(cert || {}).join(', ')}`,
       );
+      return;
     }
+    this.logger.warn(
+      `[cert-owner] userId=${userId}: сертификат не совпал с профилем. Поля сертификата: ${Object.keys(cert || {}).join(', ')}`,
+    );
+    const owner = cert?.commonName ? ` на имя ${cert.commonName}` : '';
+    throw new HttpException(
+      `Выбранный сертификат${owner} не соответствует данным вашей учётной записи. Пожалуйста, проверьте ПИН в профиле или выберите сертификат, выданный на ваше имя.`,
+      HttpStatus.FORBIDDEN,
+    );
   }
 
   private async isAdmin(roles) {

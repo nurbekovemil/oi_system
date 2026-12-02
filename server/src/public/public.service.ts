@@ -1,0 +1,203 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/sequelize';
+import { Op, Sequelize, WhereOptions } from 'sequelize';
+import { Company } from 'src/companies/entities/company.entity';
+import { Report } from 'src/reports/entities/report.entity';
+import { ReportTypes } from 'src/reports/entities/report-types.entity';
+import { ReportGroups } from 'src/reports/entities/report-groups.entity';
+
+// Публично отдаём только принятые отчёты.
+export const ACCEPTED_STATUS_ID = 4;
+
+const MAX_LIMIT = 100;
+const DEFAULT_LIMIT = 20;
+
+// inn у компаний заполнен ПИН первого подписанта (персональные данные) — наружу не отдаём.
+const COMPANY_PUBLIC_ATTRS = [
+  'id',
+  'name',
+  'opforma',
+  'kod',
+  'activity',
+  'address',
+  'phone_number',
+  'email',
+  'director',
+  'accounting',
+  'position',
+];
+
+const ACCEPTED_COUNT_SQL = `(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID})::int`;
+const LAST_ACCEPTED_SQL = `(SELECT MAX(confirm_date) FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID})`;
+
+export interface ReportsQuery {
+  page?: string;
+  limit?: string;
+  companyId?: string;
+  typeId?: string;
+  groupId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+function toInt(value: unknown, name: string): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < 1) {
+    throw new HttpException(
+      `Параметр ${name} должен быть положительным целым числом`,
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  return num;
+}
+
+function toDate(value: unknown, name: string): Date | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) {
+    throw new HttpException(
+      `Параметр ${name} должен быть датой (YYYY-MM-DD)`,
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  return date;
+}
+
+function paging(query: { page?: string; limit?: string }) {
+  const page = toInt(query.page, 'page') ?? 1;
+  const limit = Math.min(toInt(query.limit, 'limit') ?? DEFAULT_LIMIT, MAX_LIMIT);
+  return { page, limit, offset: (page - 1) * limit };
+}
+
+@Injectable()
+export class PublicService {
+  constructor(
+    @InjectModel(Company) private companyRepository: typeof Company,
+    @InjectModel(Report) private reportRepository: typeof Report,
+    @InjectModel(ReportTypes) private reportTypesRepository: typeof ReportTypes,
+    @InjectModel(ReportGroups) private reportGroupsRepository: typeof ReportGroups,
+  ) {}
+
+  private reportIncludes(groupId?: number) {
+    return [
+      {
+        model: this.reportTypesRepository,
+        attributes: ['id', 'title', 'groupId'],
+        ...(groupId ? { where: { groupId } } : {}),
+        include: [{ model: this.reportGroupsRepository, attributes: ['id', 'title'] }],
+      },
+      { model: this.companyRepository, attributes: ['id', 'name'] },
+    ];
+  }
+
+  async getCompanies(query: { page?: string; limit?: string; search?: string }) {
+    const { page, limit, offset } = paging(query);
+    const search = String(query.search ?? '').trim();
+    const where: WhereOptions = search ? { name: { [Op.iLike]: `%${search}%` } } : {};
+    const { count, rows } = await this.companyRepository.findAndCountAll({
+      where,
+      attributes: [
+        'id',
+        'name',
+        'opforma',
+        'activity',
+        [Sequelize.literal(ACCEPTED_COUNT_SQL), 'reportsCount'],
+        [Sequelize.literal(LAST_ACCEPTED_SQL), 'lastReportDate'],
+      ],
+      order: [['name', 'ASC']],
+      limit,
+      offset,
+    });
+    return { page, limit, total: count, items: rows };
+  }
+
+  async getCompany(id: number) {
+    const company = await this.companyRepository.findByPk(id, {
+      attributes: [
+        ...COMPANY_PUBLIC_ATTRS,
+        [Sequelize.literal(ACCEPTED_COUNT_SQL), 'reportsCount'],
+        [Sequelize.literal(LAST_ACCEPTED_SQL), 'lastReportDate'],
+      ],
+    });
+    if (!company) {
+      throw new HttpException('Эмитент не найден', HttpStatus.NOT_FOUND);
+    }
+    return company;
+  }
+
+  async getReports(query: ReportsQuery) {
+    const { page, limit, offset } = paging(query);
+    const companyId = toInt(query.companyId, 'companyId');
+    const typeId = toInt(query.typeId, 'typeId');
+    const groupId = toInt(query.groupId, 'groupId');
+    const dateFrom = toDate(query.dateFrom, 'dateFrom');
+    const dateTo = toDate(query.dateTo, 'dateTo');
+
+    const where: any = { statusId: ACCEPTED_STATUS_ID };
+    if (companyId) where.companyId = companyId;
+    if (typeId) where.typeId = typeId;
+    if (dateFrom || dateTo) {
+      where.confirm_date = {};
+      if (dateFrom) where.confirm_date[Op.gte] = dateFrom;
+      if (dateTo) {
+        // dateTo включительно — до конца дня
+        const end = new Date(dateTo);
+        end.setDate(end.getDate() + 1);
+        where.confirm_date[Op.lt] = end;
+      }
+    }
+
+    const { count, rows } = await this.reportRepository.findAndCountAll({
+      where,
+      attributes: ['id', 'typeId', 'companyId', 'confirm_date'],
+      include: this.reportIncludes(groupId),
+      order: [
+        ['confirm_date', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit,
+      offset,
+      distinct: true,
+    });
+    return { page, limit, total: count, items: rows };
+  }
+
+  async getLatestReports(query: { limit?: string; companyId?: string; groupId?: string }) {
+    const limit = Math.min(toInt(query.limit, 'limit') ?? 10, MAX_LIMIT);
+    const companyId = toInt(query.companyId, 'companyId');
+    const groupId = toInt(query.groupId, 'groupId');
+    const where: any = { statusId: ACCEPTED_STATUS_ID };
+    if (companyId) where.companyId = companyId;
+    return this.reportRepository.findAll({
+      where,
+      attributes: ['id', 'typeId', 'companyId', 'confirm_date'],
+      include: this.reportIncludes(groupId),
+      order: [
+        ['confirm_date', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit,
+    });
+  }
+
+  async getReport(id: number) {
+    const report = await this.reportRepository.findOne({
+      where: { id, statusId: ACCEPTED_STATUS_ID },
+      attributes: ['id', 'typeId', 'companyId', 'confirm_date', 'content'],
+      include: this.reportIncludes(),
+    });
+    if (!report) {
+      throw new HttpException('Отчёт не найден', HttpStatus.NOT_FOUND);
+    }
+    return report;
+  }
+
+  async getReportTypes() {
+    return this.reportTypesRepository.findAll({
+      attributes: ['id', 'title', 'groupId'],
+      include: [{ model: this.reportGroupsRepository, attributes: ['id', 'title'] }],
+      order: [['id', 'ASC']],
+    });
+  }
+}

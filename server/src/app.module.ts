@@ -34,6 +34,7 @@ import { RoleAllowedReports } from './roles/entities/role-allowed-reports.entity
 import { BotModule } from './bot/bot.module';
 import { SearchModule } from './search/search.module';
 import { LoggingModule } from './logging/logging.module';
+import { PublicModule } from './public/public.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -82,6 +83,7 @@ import { LoggingModule } from './logging/logging.module';
     BotModule,
     SearchModule,
     LoggingModule,
+    PublicModule,
   ],
   controllers: [],
   providers: [FilesService],
