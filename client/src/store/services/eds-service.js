@@ -33,6 +33,24 @@ const edsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Reports", "ReportById"],
     }),
+    logSignError: builder.mutation({
+      query: (data) => ({
+        url: "eds/logs",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    getSignLogs: builder.query({
+      query: ({ page = 1, limit = 20, ...params }) => ({
+        url: `eds/logs/${page}/${limit}`,
+        params,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    getSignLogStats: builder.query({
+      query: (days = 30) => ({ url: "eds/logs/stats", params: { days } }),
+      keepUnusedDataFor: 0,
+    }),
   }),
 });
 
@@ -42,4 +60,7 @@ export const {
   useConfirmPinCodeMutation,
   useSignRutokenMutation,
   useSignTokenMutation,
+  useLogSignErrorMutation,
+  useGetSignLogsQuery,
+  useGetSignLogStatsQuery,
 } = edsApi;

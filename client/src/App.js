@@ -42,6 +42,7 @@ import ChangeAccess from "./components/profile/ChangeUserPass";
 import Regulations from "./pages/private/Regulations";
 import ChangeDefaultPass from "./pages/private/ChangeDefaultPass";
 import Saerch from "./pages/private/Search";
+import SignLogs from "./pages/private/SignLogs";
 
 function App() {
   moment.locale("ru");
@@ -111,6 +112,7 @@ function App() {
               element={<ChangeDefaultPass />}
             />
             <Route path="/dashboard/search" element={<Saerch />} />
+            <Route path="/dashboard/sign-logs" element={<SignLogs />} />
             <Route path="*" element={<Navigate to="/dashboard/" />} />
           </Route>
         </Routes>

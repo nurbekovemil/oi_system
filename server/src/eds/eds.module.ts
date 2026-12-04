@@ -12,10 +12,12 @@ import { Company } from 'src/companies/entities/company.entity';
 import { Report } from 'src/reports/entities/report.entity';
 import { Eds } from './entities/ed.entity';
 import { ReceiptsModule } from 'src/receipts/receipts.module';
+import { SignLog } from './entities/sign-log.entity';
+import { SignLogService } from './sign-log.service';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([EdsTypes, Eds, User, Company, Report]),
+    SequelizeModule.forFeature([EdsTypes, Eds, SignLog, User, Company, Report]),
     UsersModule,
     JwtModule,
     CompaniesModule,
@@ -23,6 +25,6 @@ import { ReceiptsModule } from 'src/receipts/receipts.module';
     ReceiptsModule,
   ],
   controllers: [EdsController],
-  providers: [EdsService],
+  providers: [EdsService, SignLogService],
 })
 export class EdsModule {}

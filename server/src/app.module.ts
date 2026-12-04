@@ -26,6 +26,7 @@ import { RoleUsers } from './roles/entities/role-users.entity';
 import { EdsModule } from './eds/eds.module';
 import { Eds } from './eds/entities/ed.entity';
 import { EdsTypes } from './eds/entities/ed-types.entity';
+import { SignLog } from './eds/entities/sign-log.entity';
 import { ReceiptsModule } from './receipts/receipts.module';
 import { Receipt } from './receipts/entities/receipt.entity';
 import { OiKseModule } from './oi_kse/oi_kse.module';
@@ -63,6 +64,7 @@ import { PublicModule } from './public/public.module';
         RoleAllowedReports,
         Eds,
         EdsTypes,
+        SignLog,
         Receipt,
         OiKse,
       ],

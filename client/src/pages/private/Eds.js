@@ -18,7 +18,14 @@ import {
   useConfirmPinCodeMutation,
   useSendPinCodeMutation,
   useSignRutokenMutation,
+  useLogSignErrorMutation,
 } from "../../store/services/eds-service";
+import {
+  buildSignLog,
+  rutokenCertInfo,
+  rutokenDeviceInfo,
+  rutokenErrorName,
+} from "../../features/eds/signLog";
 
 import {
   listRutokenCerts,
@@ -51,6 +58,34 @@ const Eds = () => {
   const [signRutoken, { isSuccess: isSuccessSignRutoken }] =
     useSignRutokenMutation();
   const [isSigningRutoken, setIsSigningRutoken] = useState(false);
+  const [rutokenInfo, setRutokenInfo] = useState();
+  const [logSignError] = useLogSignErrorMutation();
+
+  // Пишет ошибку Рутокена в журнал админа (модель, серийник, сертификат).
+  const logRutokenError = async (stage, error, { instance = plugin, device, certData } = {}) => {
+    try {
+      const [deviceInfo, cert] = await Promise.all([
+        rutokenDeviceInfo(instance, device),
+        rutokenCertInfo(instance, device, certData),
+      ]);
+      const errorName = rutokenErrorName(instance, error);
+      await logSignError(
+        buildSignLog({
+          tokenKind: "rutoken",
+          stage,
+          reportId,
+          error,
+          message: errorName
+            ? `${rutokenErrorText(instance, error)} (${errorName})`
+            : undefined,
+          cert,
+          device: { ...deviceInfo, devicesFound: deviceList.length || undefined },
+        })
+      );
+    } catch (e) {
+      // журнал не должен мешать подписи
+    }
+  };
 
   // Eds handlers
   const [
@@ -91,12 +126,14 @@ const Eds = () => {
         setDeviceList([]);
         setCurrentRutoken({});
         const text = rutokenFailText(new Error("DEVICE_MISSING"));
+        logRutokenError("devices", new Error("DEVICE_MISSING"), { instance });
         notification.error({
           message: text.message,
           description: text.description,
         });
       }
     } catch (error) {
+      logRutokenError("devices", error, { instance });
       const text = rutokenFailText(error);
       notification.error({
         message: text.message,
@@ -110,10 +147,13 @@ const Eds = () => {
       const list = await listRutokenCerts(instance, device);
       setCertList(list);
       setCurrentCert(list[0] || {});
+      rutokenDeviceInfo(instance, device).then(setRutokenInfo, () => {});
       if (!list.length) {
+        logRutokenError("certs", new Error("CERTIFICATE_MISSING"), { instance, device });
         notification.error({ message: "Сертификат на Рутокен не обнаружен" });
       }
     } catch (error) {
+      logRutokenError("certs", error, { instance, device });
       notification.error({ message: rutokenErrorText(instance, error) });
     }
   };
@@ -124,10 +164,13 @@ const Eds = () => {
     }
     const device = currentRutoken.value;
     setIsSigningRutoken(true);
+    let stage = "report";
     try {
       const { data } = await getReportById(reportId);
       if (!data) throw new Error("Не удалось загрузить отчёт");
+      stage = "login";
       await loginRutoken(plugin, device, pin);
+      stage = "sign";
       const hash = await plugin.sign(
         device,
         currentCert.value,
@@ -135,11 +178,18 @@ const Eds = () => {
         plugin.DATA_FORMAT_PLAIN,
         {}
       );
-      await signRutoken({ reportId, hash, cert: currentCert.data }).unwrap();
+      stage = "server";
+      await signRutoken({
+        reportId,
+        hash,
+        cert: currentCert.data,
+        device: rutokenInfo,
+      }).unwrap();
     } catch (error) {
-      // Ошибки сервера уже показывает message-slice (signRutoken.matchRejected),
-      // здесь показываем только ошибки плагина/токена — иначе уведомление дублируется.
+      // Ошибки сервера уже показывает message-slice (signRutoken.matchRejected)
+      // и сервер сам пишет их в журнал; здесь — только ошибки плагина/токена.
       if (error?.data || error?.status) return;
+      logRutokenError(stage, error, { device, certData: currentCert.data });
       notification.error({ message: rutokenErrorText(plugin, error) });
     } finally {
       await logoutRutoken(plugin, device);
@@ -170,6 +220,7 @@ const Eds = () => {
             await checkCerts(instance, list[0].value);
           } else {
             const text = rutokenFailText(new Error("DEVICE_MISSING"));
+            logRutokenError("devices", new Error("DEVICE_MISSING"), { instance });
             notification.error({
               message: text.message,
               description: text.description,
@@ -177,6 +228,7 @@ const Eds = () => {
           }
         } catch (error) {
           if (cancelled) return;
+          logRutokenError("plugin", error, { instance: null });
           const text = rutokenFailText(error);
           notification.error({
             message: text.message,

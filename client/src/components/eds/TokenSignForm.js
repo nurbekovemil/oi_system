@@ -10,7 +10,11 @@ import {
   tokenErrorText,
 } from "../../features/auth/tokenHardware";
 import { useLazyGetReportSignPayloadQuery } from "../../store/services/report-service";
-import { useSignTokenMutation } from "../../store/services/eds-service";
+import {
+  useLogSignErrorMutation,
+  useSignTokenMutation,
+} from "../../store/services/eds-service";
+import { buildSignLog } from "../../features/eds/signLog";
 
 const TokenSignForm = ({ kind, reportId, onSuccess }) => {
   const [pin, setPin] = useState("");
@@ -22,9 +26,30 @@ const TokenSignForm = ({ kind, reportId, onSuccess }) => {
   const [currentCert, setCurrentCert] = useState({});
   const [getSignPayload] = useLazyGetReportSignPayloadQuery();
   const [signToken] = useSignTokenMutation();
+  const [logSignError] = useLogSignErrorMutation();
   const adapter = getTokenAdapter(kind);
   const software = TOKEN_SOFTWARE[kind];
   const title = kind === "jacarta" ? "JaCarta" : "EnoToken";
+
+  // Пишет ошибку токена в журнал админа; сбой журнала игнорируем.
+  const logError = (stage, error, extra = {}) => {
+    logSignError(
+      buildSignLog({
+        tokenKind: kind,
+        stage,
+        reportId,
+        error,
+        cert: currentCert?.data,
+        device: {
+          id: currentDevice?.value,
+          label: currentDevice?.label,
+          devicesFound: deviceList.length,
+          software: software?.name,
+        },
+        ...extra,
+      })
+    ).catch(() => {});
+  };
 
   const showPluginHelp = (error) => {
     notification.error({
@@ -83,6 +108,10 @@ const TokenSignForm = ({ kind, reportId, onSuccess }) => {
         setCurrentDevice({});
         setCertList([]);
         setCurrentCert({});
+        logError("devices", new Error("DEVICE_MISSING"), {
+          cert: undefined,
+          device: { devicesFound: 0, software: software?.name },
+        });
         notification.error({
           message: `${title} не обнаружен`,
           description:
@@ -102,6 +131,7 @@ const TokenSignForm = ({ kind, reportId, onSuccess }) => {
       setCurrentCert({});
       await loadCerts(list[0].value, { silent: true });
     } catch (error) {
+      logError("plugin", error, { cert: undefined });
       showPluginHelp(error);
     } finally {
       setScanning(false);
@@ -127,8 +157,11 @@ const TokenSignForm = ({ kind, reportId, onSuccess }) => {
       return;
     }
     setLoading(true);
+    let stage = "report";
+    let signedCert;
     try {
       const { payload } = await getSignPayload(reportId).unwrap();
+      stage = "sign";
       const { signature, cert } = await signWithToken(
         kind,
         deviceId,
@@ -137,15 +170,25 @@ const TokenSignForm = ({ kind, reportId, onSuccess }) => {
         payload,
         currentCert.data
       );
+      signedCert = cert;
+      stage = "server";
       await signToken({
         reportId,
         tokenKind: kind,
         signature,
         payload,
         cert,
+        device: {
+          id: currentDevice?.value,
+          label: currentDevice?.label,
+          software: software?.name,
+        },
       }).unwrap();
       onSuccess?.();
     } catch (error) {
+      // Отказ сервера показывает message-slice и пишет в журнал сам сервер.
+      if (stage === "server" && (error?.data || error?.status)) return;
+      logError(stage, error, signedCert ? { cert: signedCert } : {});
       if (error?.data || error?.status) return;
       notification.error({
         message: tokenErrorText(error, `Ошибка подписания ${title}`),

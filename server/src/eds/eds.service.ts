@@ -182,27 +182,6 @@ export class EdsService {
     return Array.from(out).filter(Boolean);
   }
 
-  private nameWords(value: unknown): string[] {
-    return String(value ?? '')
-      .toLowerCase()
-      .replace(/ё/g, 'е')
-      .split(/[^a-zа-яөүң]+/i)
-      .filter((word) => word.length > 1);
-  }
-
-  // Совпадение по ФИО — запасной вариант, если ПИН в сертификате не найден:
-  // фамилия и имя из профиля должны присутствовать в имени владельца сертификата.
-  private certNameMatches(user, cert): boolean {
-    const last = this.nameWords(user?.lastName)[0];
-    const first = this.nameWords(user?.firstName)[0];
-    if (!last || !first) return false;
-    const certWords = new Set(
-      [cert?.commonName, cert?.surname, cert?.givenName, cert?.name]
-        .flatMap((value) => this.nameWords(value)),
-    );
-    return certWords.has(last) && certWords.has(first);
-  }
-
   private async assertCertOwner(userId: number, cert) {
     const user = await this.UsersService.findUserByPk(userId);
     const userInn = this.digits(user?.inn);
@@ -217,12 +196,6 @@ export class EdsService {
       certNumbers.includes(userInn) ||
       certNumbers.includes(userInn.replace(/^0+/, ''));
     if (pinMatches) return;
-    if (this.certNameMatches(user, cert)) {
-      this.logger.warn(
-        `[cert-owner] userId=${userId}: ПИН в сертификате не найден, владелец подтверждён по ФИО. Поля сертификата: ${Object.keys(cert || {}).join(', ')}`,
-      );
-      return;
-    }
     this.logger.warn(
       `[cert-owner] userId=${userId}: сертификат не совпал с профилем. Поля сертификата: ${Object.keys(cert || {}).join(', ')}`,
     );

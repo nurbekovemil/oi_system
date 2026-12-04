@@ -8,6 +8,7 @@ import {
   BankOutlined,
   ReadOutlined,
   FileProtectOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import logo from "../../assets/images/oi_logo.png";
 import { useSelector } from "react-redux";
@@ -41,6 +42,12 @@ const menuList = [
     path: "/dashboard/companies",
     label: "Компании",
     icon: <BankOutlined />,
+    role: ["ADMIN", "MODERATOR"],
+  },
+  {
+    path: "/dashboard/sign-logs",
+    label: "Ошибки подписи",
+    icon: <WarningOutlined />,
     role: ["ADMIN", "MODERATOR"],
   },
   {

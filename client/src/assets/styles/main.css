@@ -3505,3 +3505,16 @@ section.ant-layout.ant-layout-has-sider.layout-dashboard.layout-profile
     background-position: 0 50%;
   }
 }
+/* Журнал ошибок подписи: текст переносится, без горизонтальной прокрутки */
+.sign-logs-table .ant-table-tbody > tr > td,
+.sign-logs-table .ant-table-thead > tr > th {
+  white-space: normal;
+  word-break: break-word;
+  vertical-align: top;
+}
+.sign-logs-table .ant-table-expanded-row > td {
+  white-space: normal;
+}
+.sign-logs-table pre {
+  max-width: 100%;
+}
