@@ -7,6 +7,10 @@ import { UserOutlined } from "@ant-design/icons";
 import ProfileCompany from "../../../components/profile/ProfileCompany";
 import ProfileUser from "../../../components/profile/ProfileUser";
 import ChangeUserPass from "../../../components/profile/ChangeUserPass";
+import TelegramNotify from "../../../components/profile/TelegramNotify";
+
+// Должно совпадать с NOTIFY_ROLES на сервере (bot.service.ts).
+const TELEGRAM_ROLES = ["ADMIN", "MODERATOR"];
 
 const btnStyle = {
   background: "#57b6c0",
@@ -15,6 +19,9 @@ const btnStyle = {
 
 const Profile = () => {
   const { user } = useSelector((state) => state.auth);
+  const canUseTelegram = user.roles?.some((role) =>
+    TELEGRAM_ROLES.includes(role.title)
+  );
   return (
     <Row gutter={[24, 24]}>
       <Col span={24}>
@@ -56,6 +63,7 @@ const Profile = () => {
           btnStyle={btnStyle}
           title="Сменить пароль"
         />
+        {canUseTelegram && <TelegramNotify btnStyle={btnStyle} />}
       </Col>
       <Col span={16} xs={24} sm={24} md={16} lg={16}>
         <ProfileCompany user={user} btnStyle={btnStyle} />

@@ -452,21 +452,25 @@ export class ReportsService {
       }
       if (status == 2) {
         report.send_date = new Date();
-        this.botService.sendNoticeForAdmin(report);
       }
       if (status == 4) {
         report.confirm_date = new Date();
-      }
-      if (status == 4 && report.type.groupId == 2) {
-        report.confirm_date = new Date();
-        this.botService.sendNoticeForKseNewsChannel(report);
       }
       if (status == 3) {
         report.send_date = null;
         await this.edsRepository.destroy({ where: { reportId } });
       }
       report.statusId = status;
-      return await report.save();
+      const saved = await report.save();
+      // Уведомляем только после успешного сохранения. Не ждём отправки:
+      // BotService сам ловит ошибки Telegram и не роняет запрос.
+      if (status == 2) {
+        this.botService.sendNoticeForAdmin(report);
+      }
+      if (status == 4 && report.type.groupId == 2) {
+        this.botService.sendNoticeForKseNewsChannel(report);
+      }
+      return saved;
     } catch (error) {
       throw new HttpException(
         error.message,

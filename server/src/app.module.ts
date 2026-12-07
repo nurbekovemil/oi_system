@@ -33,6 +33,7 @@ import { OiKseModule } from './oi_kse/oi_kse.module';
 import { OiKse } from './oi_kse/entities/oi_kse.entity';
 import { RoleAllowedReports } from './roles/entities/role-allowed-reports.entity';
 import { BotModule } from './bot/bot.module';
+import { TelegramSubscription } from './bot/entities/telegram-subscription.entity';
 import { SearchModule } from './search/search.module';
 import { LoggingModule } from './logging/logging.module';
 import { PublicModule } from './public/public.module';
@@ -67,6 +68,7 @@ import { PublicModule } from './public/public.module';
         SignLog,
         Receipt,
         OiKse,
+        TelegramSubscription,
       ],
       autoLoadModels: true,
       timezone: '+06:00',
