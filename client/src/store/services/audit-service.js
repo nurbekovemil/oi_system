@@ -14,7 +14,7 @@ const auditApi = api.injectEndpoints({
       query: (days = 7) => ({ url: "audit/summary", params: { days } }),
       keepUnusedDataFor: 0,
     }),
-    // Блокировки (только ADMIN): превышенные лимиты и заблокированные учётки
+    // Блокировки (только ADMIN): учётки, заблокированные после неудачных входов
     getSecurityBlocks: builder.query({
       query: () => "security/blocks",
       keepUnusedDataFor: 0,

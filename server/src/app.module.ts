@@ -38,6 +38,7 @@ import { SearchModule } from './search/search.module';
 import { LoggingModule } from './logging/logging.module';
 import { PublicModule } from './public/public.module';
 import { AuditModule } from './audit/audit.module';
+import { SecurityModule } from './security/security.module';
 import { AuditLog } from './audit/entities/audit-log.entity';
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { AuditLog } from './audit/entities/audit-log.entity';
     LoggingModule,
     PublicModule,
     AuditModule,
+    SecurityModule,
   ],
   controllers: [],
   providers: [FilesService],

@@ -15,7 +15,7 @@ async function start() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     // Реальный IP клиента берём из X-Forwarded-For только если запрос пришёл
     // от доверенного прокси (nginx в docker-сети). Иначе заголовок игнорируется,
-    // и подделать IP, чтобы обойти лимиты, нельзя.
+    // и подделать IP в журнале действий нельзя.
     app.set(
       'trust proxy',
       process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal',

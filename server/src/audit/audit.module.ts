@@ -7,21 +7,19 @@ import { AuditLog } from './entities/audit-log.entity';
 import { AuditService } from './audit.service';
 import { AuditController } from './audit.controller';
 import { AuditMiddleware } from './audit.middleware';
-import { RateLimitMiddleware } from 'src/rate-limit/rate-limit.middleware';
-import { RateLimitModule } from 'src/rate-limit/rate-limit.module';
 
 @Module({
-  imports: [SequelizeModule.forFeature([AuditLog, User, Company]), JwtModule, RateLimitModule],
+  imports: [SequelizeModule.forFeature([AuditLog, User, Company]), JwtModule],
   controllers: [AuditController],
   providers: [AuditService],
   exports: [AuditService],
 })
 export class AuditModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    // Порядок важен: сначала лимит запросов (отклонённые потоком запросы не пишутся
-    // в журнал по одному), затем журнал изменяющих запросов (GET/HEAD/OPTIONS он пропускает)
+    // Журнал изменяющих запросов (GET/HEAD/OPTIONS он пропускает).
+    // Лимиты запросов и блокировки по IP — на внешнем nginx-прокси.
     consumer
-      .apply(RateLimitMiddleware, AuditMiddleware)
+      .apply(AuditMiddleware)
       .forRoutes({ path: '*', method: RequestMethod.ALL });
   }
 }
