@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CompanyFormDrawer from "../../../components/company/CompanyFormDrawer";
 import {
   Card,
   Typography,
@@ -366,6 +367,7 @@ const CompanyView = () => {
     ),
   };
   const [activeTab, setActiveTab] = useState("about");
+  const [editing, setEditing] = useState(false);
   const onTabChange = (key) => {
     setActiveTab(key);
   };
@@ -381,23 +383,31 @@ const CompanyView = () => {
             onTabChange(key);
           }}
           extra={
-            <Link to={`/dashboard/companies/upd/${data.id}`}>
-              <Button
-                type="primary"
-                icon={<FormOutlined />}
-                style={{
-                  background: "#57b6c0",
-                  borderColor: "#57b6c0",
-                }}
-              >
-                Изменить
-              </Button>
-            </Link>
+            <Button
+              type="primary"
+              icon={<FormOutlined />}
+              style={{
+                background: "#57b6c0",
+                borderColor: "#57b6c0",
+              }}
+              onClick={() => setEditing(true)}
+            >
+              Изменить
+            </Button>
           }
           title={<Title level={4}>Информация о компании</Title>}
         >
           {contentList[activeTab]}
         </Card>
+      )}
+      {isSuccess && (
+        <CompanyFormDrawer
+          open={editing}
+          mode="upd"
+          companyId={data.id}
+          onClose={() => setEditing(false)}
+          onSaved={() => setEditing(false)}
+        />
       )}
     </>
   );

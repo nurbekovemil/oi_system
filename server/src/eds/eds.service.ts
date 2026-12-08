@@ -1,5 +1,9 @@
 import { ReceiptsService } from './../receipts/receipts.service';
-import { ReportsService } from './../reports/reports.service';
+import {
+  REPORT_STATUS,
+  ReportsService,
+} from './../reports/reports.service';
+import { isStaff } from 'src/auth/access';
 import { CompaniesService } from './../companies/companies.service';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
@@ -68,7 +72,29 @@ export class EdsService {
     }
   }
 
-  async confirmPinCode({ userId, companyId, roles }, { pin, reportId }) {
+  // Эмитент подписывает свой черновик/отклонённый документ,
+  // сотрудник биржи подписью принимает отправленный документ (создаётся квитанция)
+  private async assertCanSign(user, reportId) {
+    const report = await this.ReportsService.getReportForUser(user, reportId);
+    if (isStaff(user)) {
+      this.ReportsService.assertStatus(
+        report,
+        [REPORT_STATUS.SENT],
+        'Принять можно только отправленный документ',
+      );
+    } else {
+      this.ReportsService.assertStatus(
+        report,
+        [REPORT_STATUS.DRAFT, REPORT_STATUS.REJECTED],
+        'Подписать можно только черновик или отклонённый документ',
+      );
+    }
+    return report;
+  }
+
+  async confirmPinCode(user, { pin, reportId }) {
+    const { userId, companyId, roles } = user;
+    await this.assertCanSign(user, reportId);
     try {
       const { content } = await this.ReportsService.getReportById(reportId);
       const { personIdnp, organizationInn } = await this.getInns(
@@ -106,7 +132,9 @@ export class EdsService {
     }
   }
 
-  async signRutoken({ userId, companyId, roles }, { hash, reportId, cert }) {
+  async signRutoken(user, { hash, reportId, cert }) {
+    const { userId, companyId, roles } = user;
+    await this.assertCanSign(user, reportId);
     await this.assertCertOwner(userId, cert);
     if (await this.isAdmin(roles)) {
       return this.ReceiptsService.createReceipt({
@@ -119,10 +147,9 @@ export class EdsService {
     return await this.signReport(2, reportId, cert, hash, userId, companyId);
   }
 
-  async signToken(
-    { userId, companyId, roles },
-    { reportId, tokenKind, signature, payload, cert },
-  ) {
+  async signToken(user, { reportId, tokenKind, signature, payload, cert }) {
+    const { userId, companyId, roles } = user;
+    await this.assertCanSign(user, reportId);
     if (tokenKind !== 'jacarta' && tokenKind !== 'enotoken') {
       throw new HttpException('Неизвестный тип токена', HttpStatus.BAD_REQUEST);
     }

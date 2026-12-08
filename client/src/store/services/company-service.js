@@ -19,14 +19,21 @@ const companyApi = api.injectEndpoints({
         method: "PUT",
         body: data,
       }),
-      invalidatesTags: ["UpdateCompany"],
+      invalidatesTags: ["UpdateCompany", "Company"],
     }),
     getCompanies: builder.query({
-      query: ({ page, limit, search }) => {
+      query: ({ page, limit, search, link, users }) => {
         const params = new URLSearchParams({ page, limit });
         if (search) params.set("search", search);
+        if (link) params.set("link", link);
+        if (users) params.set("users", users);
         return `companies?${params.toString()}`;
       },
+      providesTags: ["Company"],
+    }),
+    // Счётчики над списком: всего, OI, листинг, без пользователей
+    getCompanyStats: builder.query({
+      query: () => "companies/stats",
       providesTags: ["Company"],
     }),
     getCompaniesForOption: builder.query({
@@ -81,6 +88,7 @@ export const {
   useCreateCompanyMutation,
   useUpdateCompanyMutation,
   useGetCompaniesQuery,
+  useGetCompanyStatsQuery,
   useGetCompaniesForOptionQuery,
   useGetCompanyByIdQuery,
   useGetCompanyOiKseLinksQuery,

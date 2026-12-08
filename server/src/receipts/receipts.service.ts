@@ -1,5 +1,5 @@
 import { ReportsService } from './../reports/reports.service';
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateReceiptDto } from './dto/create-receipt.dto';
 import { InjectModel } from '@nestjs/sequelize';
 import { Receipt } from './entities/receipt.entity';
@@ -18,17 +18,20 @@ export class ReceiptsService {
     return receipt;
   }
 
-  async getReceiptById(id: number) {
-    const { reportId, cert, createdAt } = await this.receiptRepository.findByPk(
-      id,
-      {
-        attributes: [
-          'reportId',
-          'cert',
-          [sequelize.fn('DATE', sequelize.col('createdAt')), 'createdAt'],
-        ],
-      },
-    );
+  async getReceiptById(user, id: number) {
+    const receipt = await this.receiptRepository.findByPk(id, {
+      attributes: [
+        'reportId',
+        'cert',
+        [sequelize.fn('DATE', sequelize.col('createdAt')), 'createdAt'],
+      ],
+    });
+    if (!receipt) {
+      throw new HttpException('Квитанция не найдена', HttpStatus.NOT_FOUND);
+    }
+    const { reportId, cert, createdAt } = receipt;
+    // Квитанцию видит компания-владелец документа и сотрудники биржи
+    await this.ReportsService.getReportForUser(user, reportId);
     const { company, type, content } = await this.ReportsService.getReportById(
       reportId,
     );

@@ -4,31 +4,37 @@ import {
   UnauthorizedException,
   Injectable,
 } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { assertPasswordChangeAllowed, readBearerUser } from './access';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private JwtService: JwtService) {}
+  constructor(private jwtService: JwtService, private reflector: Reflector) {}
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
+  canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest();
-    try {
-      const authHeader = req.headers.authorization;
-      const bearer = authHeader.split(' ')[0];
-      const token = authHeader.split(' ')[1];
-      if (bearer !== 'Bearer' || !token) {
-        throw new UnauthorizedException({ message: 'User not authorized' });
-      }
-      const user = this.JwtService.verify(token, {
-        secret: process.env.JWT_ACCESS_SECRET,
-      });
-      req.user = user;
-      return true;
-    } catch (error) {
+    const user = readBearerUser(req, this.jwtService);
+    if (!user) {
       throw new UnauthorizedException({ message: 'User not authorized' });
     }
+    assertPasswordChangeAllowed(user, context, this.reflector);
+    req.user = user;
+    return true;
+  }
+}
+
+// Для публичных эндпоинтов: если передан валидный токен — кладёт пользователя
+// в req.user, иначе пропускает запрос анонимно.
+@Injectable()
+export class OptionalJwtAuthGuard implements CanActivate {
+  constructor(private jwtService: JwtService) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest();
+    const user = readBearerUser(req, this.jwtService);
+    // Пользователь с несменённым паролем считается анонимным
+    req.user = user && !user.pwdChange ? user : null;
+    return true;
   }
 }

@@ -16,7 +16,12 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ReportsService } from './reports.service';
-import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import {
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from 'src/auth/jwt-auth.guard';
+import { STAFF_ROLES } from 'src/auth/access';
+import { UPLOAD_HARD_LIMIT_BYTES } from 'src/files/files.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { UpdateReportDto } from './dto/update-report.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -30,50 +35,57 @@ export class ReportsController {
   @UseGuards(JwtAuthGuard)
   @Post()
   createReport(@Request() req, @Body() createReportDto: CreateReportDto) {
-    const { companyId, userId, roles } = req.user;
-    return this.reportsService.createReport({
-      ...createReportDto,
-      companyId,
-      userId,
-    }, roles);
+    return this.reportsService.createReport(createReportDto, req.user);
   }
 
   @UseGuards(JwtAuthGuard)
   @Put()
-  @UseInterceptors(FileInterceptor('file'))
-  updateReport(@Body() updateReportDto: UpdateReportDto, @UploadedFile() file) {
-    return this.reportsService.updateReport(updateReportDto, file);
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: UPLOAD_HARD_LIMIT_BYTES, files: 1 },
+    }),
+  )
+  updateReport(
+    @Request() req,
+    @Body() updateReportDto: UpdateReportDto,
+    @UploadedFile() file,
+  ) {
+    return this.reportsService.updateReport(req.user, updateReportDto, file);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('/file/remove')
-  removeReportFile(@Body() name: { name: string }) {
-    console.log(name);
-    return this.reportsService.removeReportFile(name);
+  removeReportFile(
+    @Request() req,
+    @Body() body: { reportId: number; name: string },
+  ) {
+    return this.reportsService.removeReportFile(req.user, body);
   }
 
   @UseGuards(JwtAuthGuard)
   @Put('/reject')
-  rejectReport(@Body() data) {
-    return this.reportsService.updateReportStatus(data.id, 3);
+  rejectReport(@Request() req, @Body() data) {
+    return this.reportsService.rejectReport(req.user, data);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('/send')
-  sendReport(@Body() body) {
-    return this.reportsService.sendReport(body);
+  sendReport(@Request() req, @Body() body) {
+    return this.reportsService.sendReport(req.user, body);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
   @Put('/company')
   updateReportCompanyId(@Body() body) {
     return this.reportsService.updateReportCompanyId(body);
   }
 
-  // @UseGuards(JwtAuthGuard)
+  // Публичная ссылка: принятый документ виден всем, остальные — владельцу и бирже
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('/by/:id')
-  getReportById(@Param('id') id: number) {
-    return this.reportsService.getReportById(id);
+  getReportById(@Request() req, @Param('id') id: number) {
+    return this.reportsService.getReportForView(req.user, id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -86,8 +98,8 @@ export class ReportsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('/sign-payload/:id')
-  getSignPayload(@Param('id') id: number) {
-    return this.reportsService.getSignPayload(id);
+  getSignPayload(@Request() req, @Param('id') id: number) {
+    return this.reportsService.getSignPayload(req.user, id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -122,7 +134,11 @@ export class ReportsController {
 
   @Get('static/:filename')
   getStaticFile(@Param('filename') filename: string, @Res() res: Response) {
-    res.sendFile(filename, { root: './dist/static' });
+    // Браузер не должен «угадывать» тип файла (защита от XSS через загрузки)
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(filename, { root: './dist/static', dotfiles: 'deny' }, (err) => {
+      if (err && !res.headersSent) res.status(404).end();
+    });
   }
 
   @Get('static/user_guides/:filename')
@@ -130,7 +146,14 @@ export class ReportsController {
     @Param('filename') filename: string,
     @Res() res: Response,
   ) {
-    res.sendFile(filename, { root: './dist/static/user_guides' });
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(
+      filename,
+      { root: './dist/static/user_guides', dotfiles: 'deny' },
+      (err) => {
+        if (err && !res.headersSent) res.status(404).end();
+      },
+    );
   }
   @UseGuards(JwtAuthGuard)
   @Get('group')
@@ -140,8 +163,8 @@ export class ReportsController {
 
   @UseGuards(JwtAuthGuard)
   @Post('/remove')
-  removeReport(@Body() body) {
-    return this.reportsService.removeReport(body);
+  removeReport(@Request() req, @Body() body) {
+    return this.reportsService.removeReport(req.user, body);
   }
 
 }

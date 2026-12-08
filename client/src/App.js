@@ -10,6 +10,7 @@ import { useSelector } from "react-redux";
 import Home from "./pages/private/Home";
 import Profile from "./pages/private/Profile/index";
 import Auth from "./pages/public/Auth";
+import SplashScreen from "./components/layout/SplashScreen";
 
 import Public from "./components/route/Public";
 import Private from "./components/route/Private";
@@ -42,7 +43,7 @@ import ChangeAccess from "./components/profile/ChangeUserPass";
 import Regulations from "./pages/private/Regulations";
 import ChangeDefaultPass from "./pages/private/ChangeDefaultPass";
 import Saerch from "./pages/private/Search";
-import SignLogs from "./pages/private/SignLogs";
+import ActionLogs from "./pages/private/ActionLogs";
 
 function App() {
   moment.locale("ru");
@@ -55,6 +56,7 @@ function App() {
   }, []);
   return (
     <div className="App">
+      <SplashScreen />
       <Router>
         <Routes>
           <Route path="/" element={<Public />}>
@@ -112,7 +114,11 @@ function App() {
               element={<ChangeDefaultPass />}
             />
             <Route path="/dashboard/search" element={<Saerch />} />
-            <Route path="/dashboard/sign-logs" element={<SignLogs />} />
+            <Route path="/dashboard/journal" element={<ActionLogs />} />
+            <Route
+              path="/dashboard/sign-logs"
+              element={<Navigate to="/dashboard/journal" replace />}
+            />
             <Route path="*" element={<Navigate to="/dashboard/" />} />
           </Route>
         </Routes>

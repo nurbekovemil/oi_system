@@ -30,6 +30,7 @@ const authSlice = createSlice({
     builder.addMatcher(authApi.endpoints.loginToken.matchFulfilled, setCredentials);
     builder.addMatcher(authApi.endpoints.cloudEdsConfirmPinCode.matchFulfilled, setCredentials);
     builder.addMatcher(authApi.endpoints.checkAuth.matchFulfilled, setCredentials);
+    builder.addMatcher(authApi.endpoints.changePassword.matchFulfilled, setCredentials);
     builder.addMatcher(authApi.endpoints.logout.matchFulfilled, logoutHandler);
   },
 });

@@ -1,6 +1,5 @@
 import { Button, Form, Input } from "antd";
 import { useLoginMutation } from "../../store/services/auth-service";
-import { UserOutlined } from "@ant-design/icons";
 import { useState } from "react";
 
 const SignIn = () => {
@@ -23,13 +22,12 @@ const SignIn = () => {
         disabled={!signData.login || !signData.password}
         loading={isLoading}
         type="primary"
-        htmlType="submit"
-        icon={<UserOutlined />}
+        htmlType="submit"
         style={{
           width: "100%",
         }}
       >
-        Войти
+        Войти в систему
       </Button>
     </Form.Item>
   </Form>

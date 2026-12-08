@@ -37,6 +37,8 @@ import { TelegramSubscription } from './bot/entities/telegram-subscription.entit
 import { SearchModule } from './search/search.module';
 import { LoggingModule } from './logging/logging.module';
 import { PublicModule } from './public/public.module';
+import { AuditModule } from './audit/audit.module';
+import { AuditLog } from './audit/entities/audit-log.entity';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -69,6 +71,7 @@ import { PublicModule } from './public/public.module';
         Receipt,
         OiKse,
         TelegramSubscription,
+        AuditLog,
       ],
       autoLoadModels: true,
       timezone: '+06:00',
@@ -88,6 +91,7 @@ import { PublicModule } from './public/public.module';
     SearchModule,
     LoggingModule,
     PublicModule,
+    AuditModule,
   ],
   controllers: [],
   providers: [FilesService],

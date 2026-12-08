@@ -1,34 +1,49 @@
-import {
-  Row,
-  Col,
-  Card,
-  Table,
-  Avatar,
-  Button,
-  Typography,
-  Space,
-  Tooltip,
-  Spin,
-  Input,
-} from "antd";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Input,
+  Row,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from "antd";
+import {
+  EditOutlined,
+  EyeOutlined,
+  KeyOutlined,
+  MoreOutlined,
   PlusOutlined,
-  UserOutlined,
-  FormOutlined,
   SearchOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
-import { useGetUsersQuery } from "../../../store/services/user-service";
-import { Fragment, useState, useEffect } from "react";
+import {
+  useGetUserStatsQuery,
+  useGetUsersQuery,
+  useResetUserPassMutation,
+  useUnlockUserMutation,
+} from "../../../store/services/user-service";
+import UserFormDrawer from "../../../components/user/UserFormDrawer";
+import {
+  ROLE_OPTIONS,
+  RoleTag,
+  STATUS_OPTIONS,
+  StatusTag,
+  UserAvatar,
+  confirmResetPassword,
+  confirmUnlock,
+  fullName,
+} from "../../../components/user/userUi";
 
-const { Title, Text } = Typography;
-// через класс или id не работает стили так как шаблон стили загружает динамически
-const btnStyle = {
-  background: "#57b6c0",
-  borderColor: "#57b6c0",
-};
+const { Text } = Typography;
+
+const BRAND = { background: "#57b6c0", borderColor: "#57b6c0" };
 const FILTERS_STORAGE_KEY = "usersListFilters";
-const pageSizeOptions = [5, 10, 20];
+const FILTER_KEYS = ["search", "role", "status"];
 
 const parseId = (value) => {
   if (value == null || value === "") return undefined;
@@ -48,67 +63,48 @@ const readStoredFilters = () => {
 const writeStoredFilters = (params) => {
   try {
     const value = params.toString();
-    if (value) {
-      sessionStorage.setItem(FILTERS_STORAGE_KEY, value);
-    } else {
-      sessionStorage.removeItem(FILTERS_STORAGE_KEY);
-    }
+    if (value) sessionStorage.setItem(FILTERS_STORAGE_KEY, value);
+    else sessionStorage.removeItem(FILTERS_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
 };
 
-const columns = [
-  {
-    title: "Компания",
-    dataIndex: "name",
-    key: "name",
-  },
-  {
-    title: "Логин пользователя",
-    dataIndex: "login",
-    key: "user",
-    width: "30%",
-  },
-  {
-    title: "Действие",
-    key: "action",
-    dataIndex: "action",
-    width: "15%",
-    align: "center",
-  },
-];
+const StatCard = ({ title, value, tone, active, onClick }) => (
+  <button
+    type="button"
+    className={`users-stat${active ? " is-active" : ""}`}
+    onClick={onClick}
+  >
+    <span className="users-stat-title">{title}</span>
+    <span className={`users-stat-value${tone ? ` is-${tone}` : ""}`}>
+      {value ?? "—"}
+    </span>
+  </button>
+);
 
-const items = [
-  {
-    key: "upd",
-    label: "Изменить",
-    icon: <FormOutlined />,
-    description: "Изменить пользователя",
-    color: "#ffa940",
-  },
-  // {
-  //   key: "delete",
-  //   label: "Удалить",
-  //   icon: <DeleteOutlined />,
-  //   description: "Удалить пользователя",
-  //   color: "#ff7a45",
-  // },
-];
-
-function Users() {
+// Список пользователей: счётчики, поиск, фильтры по роли и статусу.
+// drawer — открыть форму сразу (маршруты /dashboard/users/add и /upd/:id)
+function Users({ drawer: initialDrawer, onDrawerClose }) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const pageSize = parseId(searchParams.get("limit")) || 10;
   const currentPage = parseId(searchParams.get("page")) || 1;
   const search = searchParams.get("search") || "";
+  const role = searchParams.get("role") || "";
+  const status = searchParams.get("status") || "";
   const [searchInput, setSearchInput] = useState(search);
+  const [drawer, setDrawer] = useState(initialDrawer || null);
+
+  useEffect(() => {
+    if (initialDrawer) setDrawer(initialDrawer);
+  }, [initialDrawer?.mode, initialDrawer?.userId, initialDrawer?.companyId]);
 
   useEffect(() => {
     if ([...searchParams.keys()].length > 0) {
       writeStoredFilters(searchParams);
       return;
     }
-
     const stored = readStoredFilters();
     if (stored && [...stored.keys()].length > 0) {
       setSearchParams(stored, { replace: true });
@@ -121,15 +117,10 @@ function Users() {
 
   const updateSearchParams = (patch) => {
     const next = new URLSearchParams(searchParams);
-
     Object.entries(patch).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "") {
-        next.delete(key);
-      } else {
-        next.set(key, String(value));
-      }
+      if (value === undefined || value === null || value === "") next.delete(key);
+      else next.set(key, String(value));
     });
-
     writeStoredFilters(next);
     setSearchParams(next, { replace: true });
   };
@@ -137,150 +128,247 @@ function Users() {
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput === search) return;
-      updateSearchParams({
-        search: searchInput || undefined,
-        page: 1,
-      });
+      updateSearchParams({ search: searchInput || undefined, page: 1 });
     }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const getUsersHandler = (page, limit) => {
-    updateSearchParams({ page, limit });
-  };
+  const setFilters = (patch) => updateSearchParams({ ...patch, page: 1 });
+  const hasFilters = FILTER_KEYS.some((key) => searchParams.get(key));
 
-  const { data, isSuccess, isLoading, isFetching } = useGetUsersQuery({
+  const { data: stats } = useGetUserStatsQuery();
+  const { data, isFetching } = useGetUsersQuery({
     page: currentPage,
     limit: pageSize,
     search: search || undefined,
+    role: role || undefined,
+    status: status || undefined,
+  });
+  const [resetUserPass] = useResetUserPassMutation();
+  const [unlockUser] = useUnlockUserMutation();
+
+  const closeDrawer = () => {
+    setDrawer(null);
+    onDrawerClose?.();
+  };
+
+  const menuFor = (user) => ({
+    items: [
+      { key: "view", icon: <EyeOutlined />, label: "Открыть профиль" },
+      { key: "upd", icon: <EditOutlined />, label: "Изменить" },
+      { key: "reset", icon: <KeyOutlined />, label: "Сбросить пароль" },
+      ...(user.status === "locked"
+        ? [{ key: "unlock", icon: <UnlockOutlined />, label: "Разблокировать" }]
+        : []),
+    ],
+    onClick: ({ key, domEvent }) => {
+      domEvent.stopPropagation();
+      if (key === "view") navigate(`/dashboard/users/view/${user.id}`);
+      if (key === "upd") setDrawer({ mode: "upd", userId: user.id });
+      if (key === "reset") confirmResetPassword(user, resetUserPass);
+      if (key === "unlock") confirmUnlock(user, unlockUser);
+    },
   });
 
-  const navigate = useNavigate();
-  const users =
-    isSuccess &&
-    data?.rows.map((user) => ({
-      key: user.id,
-      name: (
-        <>
-          <Avatar.Group>
-            <Avatar
-              className="shape-avatar"
-              shape="square"
-              size={40}
-              icon={<UserOutlined />}
-              style={{
-                backgroundColor: "#57b6c0",
-              }}
-            ></Avatar>
-            <div className="avatar-info">
-              <Link to={`/dashboard/companies/view/${user.company.id}`}>
-                {user?.company?.name.length > 50
-                  ? user?.company?.name.slice(0, 50) + "..."
-                  : user?.company?.name}
-              </Link>
-            </div>
-          </Avatar.Group>
-        </>
+  const columns = [
+    {
+      title: "Пользователь",
+      key: "user",
+      render: (_, user) => (
+        <div className="users-cell">
+          <UserAvatar user={user} />
+          <div style={{ minWidth: 0 }}>
+            <Link to={`/dashboard/users/view/${user.id}`} className="users-login">
+              {user.login}
+            </Link>
+            <Text type="secondary" className="users-sub">
+              {fullName(user) || "ФИО не указано"}
+            </Text>
+          </div>
+        </div>
       ),
-      login: <Link to={`/dashboard/users/view/${user.id}`}>{user.login}</Link>,
-      action: (
-        <Space>
-          {items.map((action) => (
-            <Fragment key={action.key}>
-              <Tooltip title={action.description}>
-                <Button
-                  type="primary"
-                  icon={action.icon}
-                  style={{
-                    background: action.color,
-                    borderColor: action.color,
-                    width: "120px",
-                  }}
-                  onClick={() => onAction(action.key, user.id)}
-                >
-                  {action.label}
-                </Button>
-              </Tooltip>
-            </Fragment>
-          ))}
-        </Space>
+    },
+    {
+      title: "Компания",
+      key: "company",
+      render: (_, user) =>
+        user.company ? (
+          <Link
+            to={`/dashboard/companies/view/${user.company.id}`}
+            className="users-company"
+            title={user.company.name}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {user.company.name}
+          </Link>
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "Роль",
+      key: "role",
+      width: 140,
+      render: (_, user) => <RoleTag role={user.roles?.[0]} />,
+    },
+    {
+      title: "Статус",
+      key: "status",
+      width: 200,
+      render: (_, user) => <StatusTag user={user} />,
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 56,
+      align: "right",
+      render: (_, user) => (
+        <Dropdown menu={menuFor(user)} trigger={["click"]} placement="bottomRight">
+          <Button
+            type="text"
+            icon={<MoreOutlined />}
+            aria-label={`Действия: ${user.login}`}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </Dropdown>
       ),
-    }));
-  const onAction = (key, id) => {
-    if (key === "view") {
-      navigate(`/dashboard/users/view/${id}`);
-    }
-    if (key === "upd") {
-      navigate(`/dashboard/users/upd/${id}`);
-    }
-    if (key === "delete") {
-      // deleteCompany(id);
-    }
-  };
+    },
+  ];
+
   return (
-    <>
-      <div className="tabled">
-        <Row gutter={[24, 0]}>
-          <Col xs="24" xl={24}>
-            <Card
-              bordered={false}
-              className="criclebox tablespace mb-24"
-              title="Список пользователей"
-              extra={
-                <Space size={12}>
-                  <Input
-                    placeholder="Поиск по логину или компании"
-                    prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    allowClear
-                    style={{ width: 300 }}
-                  />
-                  <Link to="/dashboard/users/add">
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      style={{ ...btnStyle }}
-                    >
-                      Добавить пользователя
-                    </Button>
-                  </Link>
-                </Space>
+    <div className="users-page">
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Всего"
+            value={stats?.total}
+            active={!role && !status}
+            onClick={() => setFilters({ role: undefined, status: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Администраторов"
+            value={stats?.admins}
+            active={role === "ADMIN"}
+            onClick={() => setFilters({ role: "ADMIN", status: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Заблокировано"
+            value={stats?.locked}
+            tone={stats?.locked ? "danger" : undefined}
+            active={status === "locked"}
+            onClick={() => setFilters({ status: "locked", role: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Нужно сменить пароль"
+            value={stats?.mustChange}
+            tone={stats?.mustChange ? "warning" : undefined}
+            active={status === "change"}
+            onClick={() => setFilters({ status: "change", role: undefined })}
+          />
+        </Col>
+      </Row>
+
+      <Card
+        bordered={false}
+        className="criclebox tablespace mb-24"
+        title="Пользователи"
+        extra={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            style={BRAND}
+            onClick={() => setDrawer({ mode: "add" })}
+          >
+            Добавить
+          </Button>
+        }
+      >
+        <div className="users-toolbar">
+          <Input
+            placeholder="Логин, ФИО, ИНН или компания"
+            prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            allowClear
+            className="users-search"
+          />
+          <Select
+            value={role || undefined}
+            placeholder="Все роли"
+            allowClear
+            options={ROLE_OPTIONS}
+            onChange={(value) => setFilters({ role: value })}
+            style={{ width: 170 }}
+          />
+          <Select
+            value={status || undefined}
+            placeholder="Любой статус"
+            allowClear
+            options={STATUS_OPTIONS}
+            onChange={(value) => setFilters({ status: value })}
+            style={{ width: 190 }}
+          />
+          {hasFilters && (
+            <Button
+              type="link"
+              onClick={() =>
+                setFilters({ search: undefined, role: undefined, status: undefined })
               }
             >
-              <div className="table-responsive">
-                {isLoading || isFetching ? (
-                  <div
-                    style={{ padding: "16px 25px" }}
-                    className="d-flex justify-content-center"
-                  >
-                    <Spin />
-                  </div>
-                ) : (
-                  <Table
-                    columns={columns}
-                    dataSource={users}
-                    className="ant-border-space"
-                    pagination={{
-                      pageSize,
-                      total: data?.count,
-                      pageSizeOptions,
-                      current: currentPage,
-                      locale: {
-                        items_per_page: " показано",
-                      },
-                      position: "bottomRight",
-                      onChange: (page, pageSize) =>
-                        getUsersHandler(page, pageSize),
-                    }}
-                  />
-                )}
-              </div>
-            </Card>
-          </Col>
-        </Row>
-      </div>
-    </>
+              Сбросить фильтры
+            </Button>
+          )}
+        </div>
+        <Table
+          rowKey="id"
+          className="users-table"
+          columns={columns}
+          dataSource={data?.rows || []}
+          loading={isFetching}
+          scroll={{ x: 820 }}
+          onRow={(user) => ({
+            onClick: () => navigate(`/dashboard/users/view/${user.id}`),
+          })}
+          locale={{
+            emptyText: hasFilters
+              ? "Никого не нашли. Попробуйте изменить фильтры."
+              : "Пользователей пока нет",
+          }}
+          pagination={{
+            pageSize,
+            total: data?.count,
+            current: currentPage,
+            pageSizeOptions: [10, 20, 50],
+            showSizeChanger: true,
+            showTotal: (total) => `Найдено: ${total}`,
+            locale: { items_per_page: " на странице" },
+            onChange: (page, limit) =>
+              updateSearchParams({ page: limit !== pageSize ? 1 : page, limit }),
+          }}
+        />
+      </Card>
+
+      <UserFormDrawer
+        open={Boolean(drawer)}
+        mode={drawer?.mode}
+        userId={drawer?.userId}
+        companyId={drawer?.companyId}
+        onClose={closeDrawer}
+        onSaved={(result) => {
+          const created = drawer?.mode === "add";
+          closeDrawer();
+          if (created && result?.id && !result.password) {
+            navigate(`/dashboard/users/view/${result.id}`);
+          }
+        }}
+      />
+    </div>
   );
 }
 

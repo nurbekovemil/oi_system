@@ -21,6 +21,8 @@ interface UserCreateAttrs {
   firstName: string;
   lastName: string;
   inn: string;
+  mustChangePassword?: boolean;
+  passwordChangedAt?: Date;
 }
 
 @Table({ tableName: 'users' })
@@ -51,6 +53,22 @@ export class User extends Model<User, UserCreateAttrs> {
 
   @Column({ type: DataType.STRING })
   inn: string;
+
+  // Подряд идущие неудачные попытки входа (сбрасывается при успешном входе)
+  @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
+  failedLoginAttempts: number;
+
+  // До какого момента учётная запись временно заблокирована
+  @Column({ type: DataType.DATE, allowNull: true })
+  lockedUntil: Date | null;
+
+  // Когда пароль был задан в последний раз (для ежемесячной смены)
+  @Column({ type: DataType.DATE, allowNull: true, defaultValue: DataType.NOW })
+  passwordChangedAt: Date | null;
+
+  // Пароль временный (выдан администратором) — его нужно сменить при входе
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: false })
+  mustChangePassword: boolean;
 
   @HasMany(() => Report)
   reports: Report[];

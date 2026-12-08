@@ -138,21 +138,27 @@ const messageSlice = createSlice({
       }
     );
     builder.addMatcher(
-      userApi.endpoints.updateUserPassword.matchFulfilled,
+      authApi.endpoints.changePassword.matchFulfilled,
       () => {
         showMessage("Пароль успешно изменен", "success");
       }
     );
     builder.addMatcher(
-      userApi.endpoints.updateUserPassword.matchRejected,
-      () => {
-        showMessage("Неверный пароль", "error");
+      authApi.endpoints.changePassword.matchRejected,
+      (state, { payload }) => {
+        showMessage(
+          extractErrorMessage(payload, "Не удалось сменить пароль"),
+          "error"
+        );
       }
     );
     builder.addMatcher(
-      userApi.endpoints.resetUserPass.matchFulfilled,
-      () => {
-        showMessage("Пароль сброшен", "success");
+      userApi.endpoints.resetUserPass.matchRejected,
+      (state, { payload }) => {
+        showMessage(
+          extractErrorMessage(payload, "Не удалось сбросить пароль"),
+          "error"
+        );
       }
     );
     // Eds messages

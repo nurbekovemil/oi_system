@@ -8,10 +8,11 @@ import {
   BankOutlined,
   ReadOutlined,
   FileProtectOutlined,
-  WarningOutlined,
+  HistoryOutlined,
 } from "@ant-design/icons";
 import logo from "../../assets/images/oi_logo.png";
 import { useSelector } from "react-redux";
+import BrandMark, { BrandSnow } from "./BrandMark";
 
 const menuList = [
   {
@@ -45,9 +46,9 @@ const menuList = [
     role: ["ADMIN", "MODERATOR"],
   },
   {
-    path: "/dashboard/sign-logs",
-    label: "Ошибки подписи",
-    icon: <WarningOutlined />,
+    path: "/dashboard/journal",
+    label: "Журнал действий",
+    icon: <HistoryOutlined />,
     role: ["ADMIN", "MODERATOR"],
   },
   {
@@ -93,7 +94,8 @@ function Sidenav() {
   return (
     <div className="sidenav">
       <Link to="/dashboard/reports" className="sidenav-brand">
-        <img src={logo} alt="" />
+        <BrandSnow />
+        <BrandMark />
         <span>Центр раскрытия информации</span>
       </Link>
 
@@ -103,6 +105,8 @@ function Sidenav() {
         selectedKeys={selected ? [selected.path] : []}
         className="sidenav-menu"
       />
+
+      <img src={logo} alt="" className="sidenav-mark" aria-hidden="true" />
     </div>
   );
 }

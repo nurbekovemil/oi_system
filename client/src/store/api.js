@@ -44,5 +44,5 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
 export const api = createApi({
   baseQuery: baseQueryWithReauth,
   endpoints: (builder) => ({}),
-  tagTypes: ["Company", "Telegram"],
+  tagTypes: ["Company", "Telegram", "Users"],
 });

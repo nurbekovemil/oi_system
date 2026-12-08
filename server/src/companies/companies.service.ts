@@ -24,9 +24,28 @@ export class CompaniesService {
     private UsersService: UsersService,
   ) {}
 
+  // Поля, которые можно задать из формы (id и служебные поля — нельзя)
+  private pickFields(dto: any) {
+    const fields = [
+      'name', 'opforma', 'kod', 'inn', 'activity', 'phone_number',
+      'email', 'address', 'director', 'position', 'accounting',
+    ];
+    const data: any = {};
+    for (const field of fields) {
+      if (dto?.[field] !== undefined) {
+        data[field] = String(dto[field] ?? '').trim().slice(0, 255);
+      }
+    }
+    return data;
+  }
+
   async create(createCompanyDto: CreateCompanyDto) {
+    const data = this.pickFields(createCompanyDto);
+    if (!data.name) {
+      throw new HttpException('Укажите название компании', HttpStatus.BAD_REQUEST);
+    }
     try {
-      const company = await this.companyRepository.create(createCompanyDto);
+      const company = await this.companyRepository.create(data);
       return company;
     } catch (error) {
       throw new HttpException(
@@ -36,17 +55,60 @@ export class CompaniesService {
     }
   }
 
-  async getCompanies({ page, limit, search }) {
+  // Счётчики над списком компаний
+  async stats() {
+    const count = (sql?: string) =>
+      this.companyRepository.count(
+        sql ? { where: Sequelize.literal(sql) as any } : {},
+      );
+    const [total, oi, listing, withoutUsers] = await Promise.all([
+      count(),
+      count(`EXISTS(SELECT 1 FROM oi_kse WHERE oi_kse."oi_company_id" = "Company"."id" AND oi_kse."type" = 'oi')`),
+      count(`EXISTS(SELECT 1 FROM oi_kse WHERE oi_kse."oi_company_id" = "Company"."id" AND oi_kse."type" = 'listing')`),
+      count(
+        `NOT EXISTS(SELECT 1 FROM users WHERE users."companyId" = "Company"."id")`,
+      ),
+    ]);
+    return { total, oi, listing, withoutUsers };
+  }
+
+  async getCompanies({ page, limit, search, link, users }) {
+    page = Math.max(1, Number(page) || 1);
+    limit = Math.min(100, Math.max(1, Number(limit) || 10));
     const offset = (page - 1) * limit;
-    const where: any = search
-      ? { name: { [Op.iLike]: `%${search}%` } }
-      : {};
+    const and: any[] = [];
+    const term = String(search ?? '').trim().slice(0, 100);
+    if (term) {
+      const like = { [Op.iLike]: `%${term}%` };
+      and.push({ [Op.or]: [{ name: like }, { inn: like }] });
+    }
+    // Фильтры по связям с сайтом биржи и по наличию пользователей
+    if (link === 'oi') and.push(Sequelize.literal(`EXISTS(SELECT 1 FROM oi_kse WHERE oi_kse."oi_company_id" = "Company"."id" AND oi_kse."type" = 'oi')`));
+    if (link === 'listing') and.push(Sequelize.literal(`EXISTS(SELECT 1 FROM oi_kse WHERE oi_kse."oi_company_id" = "Company"."id" AND oi_kse."type" = 'listing')`));
+    if (link === 'none') {
+      and.push(
+        Sequelize.literal(
+          `NOT EXISTS(SELECT 1 FROM oi_kse WHERE oi_kse."oi_company_id" = "Company"."id")`,
+        ),
+      );
+    }
+    const hasUsers = `EXISTS(SELECT 1 FROM users WHERE users."companyId" = "Company"."id")`;
+    if (users === 'with') and.push(Sequelize.literal(hasUsers));
+    if (users === 'without') and.push(Sequelize.literal(`NOT ${hasUsers}`));
+    const where: any = and.length ? { [Op.and]: and } : {};
     const companies = await this.companyRepository.findAndCountAll({
       where,
       attributes: [
         'id',
         'name',
         'activity',
+        'inn',
+        [
+          Sequelize.literal(
+            '(SELECT COUNT(*) FROM users WHERE users."companyId" = "Company"."id")',
+          ),
+          'usersCount',
+        ],
         [
           Sequelize.literal(
             '(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id")',
@@ -187,8 +249,11 @@ export class CompaniesService {
       throw new HttpException('Компания не найден', HttpStatus.NOT_FOUND);
     }
 
-    // Update the company's attributes with the new data
-    Object.assign(company, updateCompanyDto);
+    const data = this.pickFields(updateCompanyDto);
+    if (data.name === '') {
+      throw new HttpException('Укажите название компании', HttpStatus.BAD_REQUEST);
+    }
+    Object.assign(company, data);
 
     // Save the updated company in the database
     await company.save();

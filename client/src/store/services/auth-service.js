@@ -57,6 +57,14 @@ const authApi = api.injectEndpoints({
         body: data,
       }),
     }),
+    // Смена своего пароля; в ответ приходит новая сессия
+    changePassword: builder.mutation({
+      query: (data) => ({
+        url: "auth/change-password",
+        method: "PUT",
+        body: data,
+      }),
+    }),
   }),
 });
 
@@ -70,4 +78,5 @@ export const {
   useCloudEdsConfirmPinCodeMutation,
   useGetTokenChallengeMutation,
   useLoginTokenMutation,
+  useChangePasswordMutation,
 } = authApi;

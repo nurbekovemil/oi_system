@@ -10,7 +10,19 @@ export class TokenService {
     @InjectModel(Token) private tokenRepository: typeof Token,
     private JwtService: JwtService,
   ) {}
-  async generateToken(dto: CreateTokenDto) {
+  async generateToken(source: CreateTokenDto) {
+    // В payload кладём только известные поля, а не модели Sequelize целиком
+    const dto: CreateTokenDto = {
+      userId: source.userId,
+      companyId: source.companyId,
+      roles: (source.roles || []).map((role: any) => ({
+        id: role.id,
+        title: role.title,
+        description: role.description,
+      })),
+      authMethod: source.authMethod,
+      pwdChange: source.pwdChange || null,
+    };
     const accessToken = await this.JwtService.sign(dto, {
       secret: process.env.JWT_ACCESS_SECRET,
       expiresIn: '8h',
@@ -35,7 +47,13 @@ export class TokenService {
     return token;
   }
 
+  // Завершить все сессии пользователя (после сброса или смены пароля)
+  async removeUserTokens(userId: number) {
+    return this.tokenRepository.destroy({ where: { userId } });
+  }
+
   async removeToken(refreshToken) {
+    if (!refreshToken) return 0;
     const tokenData = await this.tokenRepository.destroy({
       where: { refreshToken },
     });

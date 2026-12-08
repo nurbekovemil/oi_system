@@ -1,45 +1,93 @@
-import {
-  Row,
-  Col,
-  Card,
-  Table,
-  Avatar,
-  Button,
-  Typography,
-  Modal,
-  Form,
-  Space,
-  Input,
-  Tooltip,
-  Spin,
-} from "antd";
-import {
-  PlusOutlined,
-  FormOutlined,
-  DeleteOutlined,
-  BankOutlined,
-  ExclamationCircleOutlined,
-  SearchOutlined,
-  CheckCircleFilled,
-} from "@ant-design/icons";
-
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Avatar,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  MoreOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  UserAddOutlined,
+} from "@ant-design/icons";
+import {
   useGetCompaniesQuery,
+  useGetCompanyStatsQuery,
   useRemoveCompanyMutation,
 } from "../../../store/services/company-service";
-import { Fragment, useState, useEffect } from "react";
+import { filled } from "../../../components/user/userUi";
+import CompanyFormDrawer from "../../../components/company/CompanyFormDrawer";
 
-// через класс или id не работает стили так как шаблон стили загружает динамически
-const btnStyle = {
-  background: "#57b6c0",
-  borderColor: "#57b6c0",
+const { Text } = Typography;
+
+const BRAND = { background: "#57b6c0", borderColor: "#57b6c0" };
+const FILTERS_STORAGE_KEY = "companiesListFilters";
+const FILTER_KEYS = ["search", "link", "users"];
+
+const LINK_OPTIONS = [
+  { value: "oi", label: "Раскрытие информации (OI)" },
+  { value: "listing", label: "Листинг" },
+  { value: "none", label: "Без связи с сайтом" },
+];
+const USERS_OPTIONS = [
+  { value: "with", label: "С пользователями" },
+  { value: "without", label: "Без пользователей" },
+];
+
+const AVATAR_COLORS = [
+  ["#e8f6f7", "#2f8f9a"],
+  ["#eeedfe", "#3c3489"],
+  ["#faece7", "#712b13"],
+  ["#eaf3de", "#27500a"],
+  ["#fbeaf0", "#72243e"],
+  ["#e6f1fb", "#0c447c"],
+  ["#faeeda", "#633806"],
+];
+const LEGAL_FORMS =
+  /^(оао|зао|осоо|ооо|ао|пао|мфк|мкк|мфо|ип|кб|оао\s*мфк|зао\s*мфк)$/i;
+
+// Инициалы компании без организационно-правовой формы и кавычек
+const companyInitials = (name) => {
+  const words = String(name || "")
+    .replace(/["«»“”„']/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !LEGAL_FORMS.test(w) && /[A-Za-zА-Яа-яЁё0-9]/.test(w));
+  const letters = words.slice(0, 2).map((w) => w[0]).join("");
+  return (letters || "?").toUpperCase();
 };
 
-const { Paragraph, Title, Text } = Typography;
-const { confirm } = Modal;
-const FILTERS_STORAGE_KEY = "companiesListFilters";
-const pageSizeOptions = [5, 10, 20];
+const CompanyAvatar = ({ company }) => {
+  const hash = [...String(company.name || company.id)].reduce(
+    (acc, ch) => acc + ch.charCodeAt(0),
+    0
+  );
+  const [bg, fg] = AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  return (
+    <Avatar
+      shape="square"
+      size={36}
+      style={{ background: bg, color: fg, fontWeight: 500, borderRadius: 10, flex: "none" }}
+    >
+      {companyInitials(company.name)}
+    </Avatar>
+  );
+};
 
 const parseId = (value) => {
   if (value == null || value === "") return undefined;
@@ -59,85 +107,54 @@ const readStoredFilters = () => {
 const writeStoredFilters = (params) => {
   try {
     const value = params.toString();
-    if (value) {
-      sessionStorage.setItem(FILTERS_STORAGE_KEY, value);
-    } else {
-      sessionStorage.removeItem(FILTERS_STORAGE_KEY);
-    }
+    if (value) sessionStorage.setItem(FILTERS_STORAGE_KEY, value);
+    else sessionStorage.removeItem(FILTERS_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
 };
 
-const columns = [
-  {
-    title: "Название компании",
-    dataIndex: "name",
-    key: "name",
-    width: "55%",
-  },
-  {
-    title: "Отчеты",
-    dataIndex: "reportsCount",
-    key: "reportsCount",
-    width: "10%",
-    align: "center",
-  },
-  {
-    title: "OI",
-    dataIndex: "oi",
-    key: "oi",
-    width: "10%",
-    align: "center",
-  },
-  {
-    title: "Листинг",
-    dataIndex: "listing",
-    key: "listing",
-    width: "10%",
-    align: "center",
-  },
-  {
-    title: "Действие",
-    key: "action",
-    dataIndex: "action",
-    width: "15%",
-    align: "center",
-  },
-];
+const StatCard = ({ title, value, tone, active, onClick }) => (
+  <button
+    type="button"
+    className={`users-stat${active ? " is-active" : ""}`}
+    onClick={onClick}
+  >
+    <span className="users-stat-title">{title}</span>
+    <span className={`users-stat-value${tone ? ` is-${tone}` : ""}`}>
+      {value ?? "—"}
+    </span>
+  </button>
+);
 
-const items = [
-  {
-    key: "upd",
-    label: "Изменить",
-    icon: <FormOutlined />,
-    description: "Изменить пользователя",
-    color: "#ffa940",
-  },
-  {
-    key: "delete",
-    label: "Удалить",
-    danger: true,
-    icon: <DeleteOutlined />,
-    description: "Удалить пользователя",
-    color: "#ff7a45",
-  },
-];
-
-const Companies = () => {
-  const [form] = Form.useForm();
+// Список компаний: счётчики, поиск по названию и ИНН, фильтры по связям и пользователям.
+// drawer — открыть форму сразу (маршруты /dashboard/companies/add и /upd/:cid)
+const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
+  const navigate = useNavigate();
+  const [deleteForm] = Form.useForm();
   const [searchParams, setSearchParams] = useSearchParams();
   const pageSize = parseId(searchParams.get("limit")) || 10;
   const currentPage = parseId(searchParams.get("page")) || 1;
   const search = searchParams.get("search") || "";
+  const link = searchParams.get("link") || "";
+  const users = searchParams.get("users") || "";
   const [searchInput, setSearchInput] = useState(search);
+  const [drawer, setDrawer] = useState(initialDrawer || null);
+
+  useEffect(() => {
+    if (initialDrawer) setDrawer(initialDrawer);
+  }, [initialDrawer?.mode, initialDrawer?.companyId]);
+
+  const closeDrawer = () => {
+    setDrawer(null);
+    onDrawerClose?.();
+  };
 
   useEffect(() => {
     if ([...searchParams.keys()].length > 0) {
       writeStoredFilters(searchParams);
       return;
     }
-
     const stored = readStoredFilters();
     if (stored && [...stored.keys()].length > 0) {
       setSearchParams(stored, { replace: true });
@@ -150,15 +167,10 @@ const Companies = () => {
 
   const updateSearchParams = (patch) => {
     const next = new URLSearchParams(searchParams);
-
     Object.entries(patch).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "") {
-        next.delete(key);
-      } else {
-        next.set(key, String(value));
-      }
+      if (value === undefined || value === null || value === "") next.delete(key);
+      else next.set(key, String(value));
     });
-
     writeStoredFilters(next);
     setSearchParams(next, { replace: true });
   };
@@ -166,216 +178,317 @@ const Companies = () => {
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput === search) return;
-      updateSearchParams({
-        search: searchInput || undefined,
-        page: 1,
-      });
+      updateSearchParams({ search: searchInput || undefined, page: 1 });
     }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const getUsersHandler = (page, limit) => {
-    updateSearchParams({ page, limit });
-  };
+  const setFilters = (patch) => updateSearchParams({ ...patch, page: 1 });
+  const hasFilters = FILTER_KEYS.some((key) => searchParams.get(key));
 
-  const { data, isSuccess, isLoading, isFetching } = useGetCompaniesQuery({
+  const { data: stats } = useGetCompanyStatsQuery();
+  const { data, isFetching } = useGetCompaniesQuery({
     page: currentPage,
     limit: pageSize,
     search: search || undefined,
+    link: link || undefined,
+    users: users || undefined,
   });
+  const [removeCompany] = useRemoveCompanyMutation();
 
-  const [removeCompany, {}] = useRemoveCompanyMutation();
-  const navigate = useNavigate();
-  const onAction = (key, id) => {
-    if (key === "view") {
-      navigate(`/dashboard/companies/view/${id}`);
-    }
-    if (key === "upd") {
-      navigate(`/dashboard/companies/upd/${id}`);
-    }
-    if (key === "delete") {
-      deleteCompany(id);
-    }
-  };
-  const companies =
-    isSuccess &&
-    data?.rows.map((company) => ({
-      key: company.id,
-      name: (
-        <Avatar.Group>
-          <Avatar
-            className="shape-avatar"
-            shape="square"
-            size={40}
-            icon={<BankOutlined />}
-            style={{
-              backgroundColor: "#57b6c0",
-            }}
-          ></Avatar>
-          <div className="avatar-info">
-            <Tooltip title={company.name} placement="right">
-              <Title level={5}>
-                <Link to={`/dashboard/companies/view/${company.id}`}>
-                  {company.name.length > 50
-                    ? company.name.slice(0, 50) + "..."
-                    : company.name}
-                </Link>
-              </Title>
-            </Tooltip>
-            <Tooltip title={company.activity} placement="right">
-              <Text
-                type="secondary"
-                style={{
-                  display: "block",
-                  maxWidth: "520px",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {company.activity.length > 100
-                  ? company.activity.slice(0, 100) + "..."
-                  : company.activity}
-              </Text>
-            </Tooltip>
-          </div>
-        </Avatar.Group>
-      ),
-      reportsCount: Number(company.reportsCount || 0),
-      oi: company.hasOi ? (
-        <CheckCircleFilled style={{ color: "#52c41a", fontSize: 18 }} />
-      ) : (
-        "-"
-      ),
-      listing: company.hasListing ? (
-        <CheckCircleFilled style={{ color: "#52c41a", fontSize: 18 }} />
-      ) : (
-        "-"
-      ),
-      action: (
-        <Space>
-          {items.map((action) => (
-            <Fragment key={action.key}>
-              <Tooltip title={action.description}>
-                <Button
-                  type="primary"
-                  icon={action.icon}
-                  style={{
-                    background: action.color,
-                    borderColor: action.color,
-                    width: "120px",
-                  }}
-                  onClick={() => onAction(action.key, company.id)}
-                >
-                  {action.label}
-                </Button>
-              </Tooltip>
-            </Fragment>
-          ))}
+  const deleteCompany = (company) => {
+    deleteForm.resetFields();
+    Modal.confirm({
+      width: 480,
+      title: `Удалить ${company.name}?`,
+      content: (
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <Text>
+            Будут удалены все данные компании, её пользователи
+            {Number(company.usersCount) ? ` (${company.usersCount})` : ""} и
+            документы{Number(company.reportsCount) ? ` (${company.reportsCount})` : ""}.
+            Это нельзя отменить.
+          </Text>
+          <Form form={deleteForm}>
+            <Form.Item name="confirmPassword" style={{ marginBottom: 0 }}>
+              <Input.Password
+                placeholder="Ваш пароль для подтверждения"
+                autoComplete="current-password"
+              />
+            </Form.Item>
+          </Form>
         </Space>
       ),
-    }));
-
-  const deleteCompany = (companyId) => {
-    confirm({
-      width: 500,
-      title: "Вы уверены, что хотите удалить компнию?",
-      icon: <ExclamationCircleOutlined />,
-      content: (
-        <>
-          <Space direction="vertical">
-            <Text>
-              Будет удалено все данные, пользователи и отчеты компании!
-            </Text>
-            <Form form={form}>
-              <Form.Item name="confirmPassword">
-                <Input placeholder="Введите пароль для подтверждения" />
-              </Form.Item>
-            </Form>
-          </Space>
-        </>
-      ),
       okText: "Удалить",
-      okButtonProps: {
-        type: "primary",
-        style: {
-          background: "#57b6c0",
-          borderColor: "#57b6c0",
-        },
-      },
+      okButtonProps: { danger: true },
       cancelText: "Отмена",
-      onOk() {
+      onOk: () =>
         removeCompany({
-          companyId,
-          confirmPassword: form.getFieldsValue().confirmPassword,
-        });
-      },
+          companyId: company.id,
+          confirmPassword: deleteForm.getFieldValue("confirmPassword"),
+        })
+          .unwrap()
+          .catch(() => Promise.reject()),
     });
   };
+
+  const menuFor = (company) => ({
+    items: [
+      { key: "view", icon: <EyeOutlined />, label: "Открыть" },
+      { key: "upd", icon: <EditOutlined />, label: "Изменить" },
+      { key: "addUser", icon: <UserAddOutlined />, label: "Добавить пользователя" },
+      { type: "divider" },
+      { key: "delete", icon: <DeleteOutlined />, label: "Удалить", danger: true },
+    ],
+    onClick: ({ key, domEvent }) => {
+      domEvent.stopPropagation();
+      if (key === "view") navigate(`/dashboard/companies/view/${company.id}`);
+      if (key === "upd") setDrawer({ mode: "upd", companyId: company.id });
+      if (key === "addUser") navigate(`/dashboard/users/add/${company.id}`);
+      if (key === "delete") deleteCompany(company);
+    },
+  });
+
+  const columns = [
+    {
+      title: "Компания",
+      key: "company",
+      render: (_, company) => (
+        <div className="users-cell">
+          <CompanyAvatar company={company} />
+          <div style={{ minWidth: 0 }}>
+            <Link
+              to={`/dashboard/companies/view/${company.id}`}
+              className="users-login companies-name"
+              title={company.name}
+            >
+              {company.name}
+            </Link>
+            <Text type="secondary" className="users-sub companies-activity" title={company.activity}>
+              {filled(company.activity) || "Вид деятельности не указан"}
+            </Text>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "ИНН",
+      key: "inn",
+      width: 160,
+      render: (_, company) =>
+        filled(company.inn) && !/^0+$/.test(company.inn) ? (
+          <Text style={{ fontVariantNumeric: "tabular-nums" }}>{company.inn}</Text>
+        ) : (
+          <Text type="secondary">не указан</Text>
+        ),
+    },
+    {
+      title: "Пользователи",
+      key: "usersCount",
+      width: 120,
+      align: "center",
+      render: (_, company) =>
+        Number(company.usersCount) ? (
+          Number(company.usersCount)
+        ) : (
+          <Tooltip title="Добавить пользователя">
+            <Button
+              size="small"
+              type="link"
+              icon={<UserAddOutlined />}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/dashboard/users/add/${company.id}`);
+              }}
+            >
+              0
+            </Button>
+          </Tooltip>
+        ),
+    },
+    {
+      title: "Документы",
+      key: "reportsCount",
+      width: 110,
+      align: "center",
+      render: (_, company) => Number(company.reportsCount || 0),
+    },
+    {
+      title: "На сайте биржи",
+      key: "links",
+      width: 170,
+      render: (_, company) =>
+        company.hasOi || company.hasListing ? (
+          <Space size={4} wrap>
+            {company.hasOi && (
+              <Tooltip title="Связана с разделом раскрытия информации">
+                <Tag color="cyan" style={{ marginRight: 0 }}>OI</Tag>
+              </Tooltip>
+            )}
+            {company.hasListing && (
+              <Tooltip title="Связана с листингом">
+                <Tag color="geekblue" style={{ marginRight: 0 }}>Листинг</Tag>
+              </Tooltip>
+            )}
+          </Space>
+        ) : (
+          <Text type="secondary">нет связи</Text>
+        ),
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 56,
+      align: "right",
+      render: (_, company) => (
+        <Dropdown menu={menuFor(company)} trigger={["click"]} placement="bottomRight">
+          <Button
+            type="text"
+            icon={<MoreOutlined />}
+            aria-label={`Действия: ${company.name}`}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </Dropdown>
+      ),
+    },
+  ];
+
   return (
-    <>
-      <div className="tabled">
-        <Row gutter={[24, 0]}>
-          <Col xs="24" xl={24}>
-            <Card
-              bordered={false}
-              className="criclebox tablespace mb-24"
-              title="Список компаний"
-              extra={
-                <Space size={12}>
-                  <Input
-                    placeholder="Поиск по названию"
-                    prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    allowClear
-                    style={{ width: 280 }}
-                  />
-                  <Link to="/dashboard/companies/add">
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      style={{ ...btnStyle }}
-                    >
-                      Добавить компанию
-                    </Button>
-                  </Link>
-                </Space>
+    <div className="users-page">
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Всего"
+            value={stats?.total}
+            active={!link && !users}
+            onClick={() => setFilters({ link: undefined, users: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Раскрытие информации (OI)"
+            value={stats?.oi}
+            active={link === "oi"}
+            onClick={() => setFilters({ link: "oi", users: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="В листинге"
+            value={stats?.listing}
+            active={link === "listing"}
+            onClick={() => setFilters({ link: "listing", users: undefined })}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            title="Без пользователей"
+            value={stats?.withoutUsers}
+            tone={stats?.withoutUsers ? "warning" : undefined}
+            active={users === "without"}
+            onClick={() => setFilters({ users: "without", link: undefined })}
+          />
+        </Col>
+      </Row>
+
+      <Card
+        bordered={false}
+        className="criclebox tablespace mb-24"
+        title="Компании"
+        extra={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            style={BRAND}
+            onClick={() => setDrawer({ mode: "add" })}
+          >
+            Добавить
+          </Button>
+        }
+      >
+        <div className="users-toolbar">
+          <Input
+            placeholder="Название или ИНН"
+            prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            allowClear
+            className="users-search"
+          />
+          <Select
+            value={link || undefined}
+            placeholder="Связь с сайтом"
+            allowClear
+            options={LINK_OPTIONS}
+            onChange={(value) => setFilters({ link: value })}
+            style={{ width: 230 }}
+          />
+          <Select
+            value={users || undefined}
+            placeholder="Пользователи"
+            allowClear
+            options={USERS_OPTIONS}
+            onChange={(value) => setFilters({ users: value })}
+            style={{ width: 190 }}
+          />
+          {hasFilters && (
+            <Button
+              type="link"
+              onClick={() =>
+                setFilters({ search: undefined, link: undefined, users: undefined })
               }
             >
-              <div className="table-responsive">
-                {isLoading || isFetching ? (
-                  <div
-                    style={{ padding: "16px 25px" }}
-                    className="d-flex justify-content-center"
-                  >
-                    <Spin />
-                  </div>
-                ) : (
-                  <Table
-                    columns={columns}
-                    dataSource={companies}
-                    className="ant-border-space"
-                    pagination={{
-                      pageSize,
-                      total: data?.count,
-                      pageSizeOptions,
-                      current: currentPage,
-                      locale: {
-                        items_per_page: " показано",
-                      },
-                      position: "bottomRight",
-                      onChange: (page, pageSize) =>
-                        getUsersHandler(page, pageSize),
-                    }}
-                  />
-                )}
-              </div>
-            </Card>
-          </Col>
-        </Row>
-      </div>
-    </>
+              Сбросить фильтры
+            </Button>
+          )}
+        </div>
+        <Table
+          rowKey="id"
+          className="users-table"
+          columns={columns}
+          dataSource={data?.rows || []}
+          loading={isFetching}
+          scroll={{ x: 900 }}
+          onRow={(company) => ({
+            onClick: () => navigate(`/dashboard/companies/view/${company.id}`),
+          })}
+          locale={{
+            emptyText: hasFilters
+              ? "Ничего не нашли. Попробуйте изменить фильтры."
+              : "Компаний пока нет",
+          }}
+          pagination={{
+            pageSize,
+            total: data?.count,
+            current: currentPage,
+            pageSizeOptions: [10, 20, 50],
+            showSizeChanger: true,
+            showTotal: (total) => `Найдено: ${total}`,
+            locale: { items_per_page: " на странице" },
+            onChange: (page, limit) =>
+              updateSearchParams({ page: limit !== pageSize ? 1 : page, limit }),
+          }}
+        />
+      </Card>
+
+      <CompanyFormDrawer
+        open={Boolean(drawer)}
+        mode={drawer?.mode}
+        companyId={drawer?.companyId}
+        onClose={closeDrawer}
+        onSaved={(result, { addUser } = {}) => {
+          const created = drawer?.mode === "add";
+          closeDrawer();
+          if (created && result?.id) {
+            navigate(
+              addUser
+                ? `/dashboard/users/add/${result.id}`
+                : `/dashboard/companies/view/${result.id}`
+            );
+          }
+        }}
+      />
+    </div>
   );
 };
 

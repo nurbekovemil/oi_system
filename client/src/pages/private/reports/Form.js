@@ -208,7 +208,7 @@ const ReportForm = () => {
     form.setFieldsValue({ [field]: result.content[field] });
   };
   const deleteRemoveFile = ({ name }) => {
-    removeReportFile({ name });
+    removeReportFile({ reportId, name });
   };
 
   // Статус сохранения: idle | saving | saved | error

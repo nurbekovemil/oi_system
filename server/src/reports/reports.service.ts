@@ -1,6 +1,11 @@
 import { BotService } from './../bot/bot.service';
 import { FilesService } from './../files/files.service';
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { ReportTypes } from './entities/report-types.entity';
 import { ReportTemplates } from './entities/report-templates.entity';
@@ -16,8 +21,28 @@ import { UpdateReportDto } from './dto/update-report.dto';
 import { Eds } from 'src/eds/entities/ed.entity';
 import sequelize from 'sequelize';
 import { Receipt } from 'src/receipts/entities/receipt.entity';
-import { group } from 'console';
 import { RoleAllowedReports } from 'src/roles/entities/role-allowed-reports.entity';
+
+import { isAdmin, isStaff } from 'src/auth/access';
+import { isStoredFileName } from 'src/files/files.service';
+
+// Статусы документа (таблица report_status)
+export const REPORT_STATUS = {
+  DRAFT: 1,
+  SENT: 2,
+  REJECTED: 3,
+  ACCEPTED: 4,
+  SIGNED: 5,
+};
+const USER_EDITABLE_STATUSES = [REPORT_STATUS.DRAFT, REPORT_STATUS.REJECTED];
+const REMOVABLE_STATUSES = [
+  REPORT_STATUS.DRAFT,
+  REPORT_STATUS.REJECTED,
+  REPORT_STATUS.SIGNED,
+];
+// Имя поля документа, к которому прикрепляется файл
+const FIELD_NAME_RE = /^[A-Za-z0-9_-]{1,100}$/;
+const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 @Injectable()
 export class ReportsService {
@@ -114,31 +139,73 @@ export class ReportsService {
     return result;
   }
 
-  async createReport(createReportDto: CreateReportDto, roles) {
-    const isAdmin = roles.some((role) =>
-      ['ADMIN', 'MODERATOR'].includes(role.title),
-    );
-    if(isAdmin){
-      const report = await this.reportRepository.create(createReportDto);
-      report.statusId = 2
-      report.save()
-      return report.id;
-    }else {
-      const report = await this.reportRepository.create(createReportDto);
-      return report.id;
+  // ---------- Проверка доступа к документу ----------
+
+  // Документ компании пользователя (для сотрудников биржи — любой). Иначе 403/404.
+  async getReportForUser(user, reportId: unknown) {
+    const id = Number(reportId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new HttpException('Некорректный номер документа', HttpStatus.BAD_REQUEST);
+    }
+    const report = await this.reportRepository.findByPk(id);
+    if (!report) {
+      throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
+    }
+    if (!isStaff(user) && report.companyId !== user?.companyId) {
+      throw new ForbiddenException('Нет доступа к документу');
+    }
+    return report;
+  }
+
+  assertStatus(report: Report, allowed: number[], message: string) {
+    if (!allowed.includes(Number(report.statusId))) {
+      throw new HttpException(message, HttpStatus.BAD_REQUEST);
     }
   }
 
-  async updateReportCompanyId({reportId, companyId}) {
-    const report = await this.reportRepository.findByPk(reportId)
-    report.companyId = companyId
-    report.save()
-    return report.id
+  // Эмитент редактирует только черновик или отклонённый документ.
+  // Сотрудник биржи может поправить документ в любом статусе.
+  assertEditable(user, report: Report) {
+    if (isStaff(user)) return;
+    this.assertStatus(
+      report,
+      USER_EDITABLE_STATUSES,
+      'Документ в текущем статусе нельзя изменить',
+    );
+  }
+
+  async createReport(createReportDto: CreateReportDto, user) {
+    const typeId = Number(createReportDto?.typeId);
+    if (!Number.isInteger(typeId) || !(await this.reportTypesRepository.findByPk(typeId))) {
+      throw new HttpException('Неизвестный тип документа', HttpStatus.BAD_REQUEST);
+    }
+    // Статус задаёт сервер: эмитент создаёт черновик, сотрудник биржи — сразу отправленный документ
+    const report = await this.reportRepository.create({
+      typeId,
+      userId: user.userId,
+      companyId: user.companyId,
+      statusId: isStaff(user) ? REPORT_STATUS.SENT : REPORT_STATUS.DRAFT,
+    } as any);
+    return report.id;
+  }
+
+  async updateReportCompanyId({ reportId, companyId }) {
+    const report = await this.reportRepository.findByPk(reportId);
+    if (!report) {
+      throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
+    }
+    if (!(await this.companyRepository.findByPk(companyId))) {
+      throw new HttpException('Компания не найдена', HttpStatus.BAD_REQUEST);
+    }
+    report.companyId = companyId;
+    await report.save();
+    return report.id;
   }
 
   mergeObjects(obj1, obj2) {
     let mergedObj = { ...obj1 };
     for (const key in obj2) {
+      if (FORBIDDEN_KEYS.includes(key)) continue;
       if (obj2[key] == 'deleted') {
         delete mergedObj[key];
         continue;
@@ -157,20 +224,42 @@ export class ReportsService {
     return mergedObj;
   }
 
-  async updateReport(updateReportDto: UpdateReportDto, file: any) {
-    const { content, reportId } = updateReportDto;
+  private parseContent(content: unknown) {
+    let value = content;
+    if (typeof value === 'string') {
+      try {
+        value = JSON.parse(value);
+      } catch {
+        throw new HttpException('Некорректные данные документа', HttpStatus.BAD_REQUEST);
+      }
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new HttpException('Некорректные данные документа', HttpStatus.BAD_REQUEST);
+    }
+    return value as Record<string, any>;
+  }
+
+  async updateReport(user, updateReportDto: UpdateReportDto, file: any) {
+    const reportId = Number(updateReportDto?.reportId);
+    // Права проверяем до записи файла на диск
+    const existing = await this.getReportForUser(user, reportId);
+    this.assertEditable(user, existing);
+    const content = this.parseContent(updateReportDto?.content);
 
     // Файл сохраняем до транзакции, чтобы не держать блокировку строки во время записи на диск
     let patch;
     if (file) {
+      const { field, label } = content;
+      if (typeof field !== 'string' || !FIELD_NAME_RE.test(field)) {
+        throw new HttpException('Некорректное поле для файла', HttpStatus.BAD_REQUEST);
+      }
       const { name, mimetype } = await this.filesService.createFile(file);
-      const { field, label } = JSON.parse(content);
       patch = {
         [field]: [
           {
             name,
-            label,
-            url: `${process.env.SERVER_FILE_URL}/reports/static/${name}`,
+            label: String(label ?? '').slice(0, 500),
+            url: this.fileUrl(name),
             mimetype,
           },
         ],
@@ -189,23 +278,114 @@ export class ReportsService {
       if (!report) {
         throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
       }
+      // Статус мог измениться, пока шла загрузка файла
+      this.assertEditable(user, report);
+      if (!file) {
+        patch = this.sanitizeFileEntries(patch, report.content);
+      }
       report.content = this.mergeObjects(report.content, patch);
       await report.save({ transaction });
       return report;
     });
   }
 
-  async uploadReportFile(file: any) {
-    const name = this.filesService.createFile(file);
-    return name;
+  private fileUrl(name: string) {
+    return `${process.env.SERVER_FILE_URL}/reports/static/${name}`;
   }
 
-  async removeReportFile(path: { name: string }) {
-    return this.filesService.removeFile(path);
+  // Имена файлов, уже прикреплённых к документу
+  private attachedFiles(content): Map<string, any> {
+    const files = new Map<string, any>();
+    for (const value of Object.values(content ?? {})) {
+      if (!Array.isArray(value)) continue;
+      for (const item of value) {
+        if (item && typeof item === 'object' && typeof item.name === 'string' && item.name) {
+          files.set(item.name, item);
+        }
+      }
+    }
+    return files;
   }
 
-  async sendReport({ id }) {
-    await this.updateReportStatus(id, 2);
+  // Через обычное сохранение полей нельзя подложить ссылку на чужой файл
+  // или произвольный URL: файловые записи оставляем только для файлов,
+  // которые уже прикреплены к этому документу, а URL строим сами.
+  private sanitizeFileEntries(patch: Record<string, any>, currentContent) {
+    const attached = this.attachedFiles(currentContent);
+    const result = { ...patch };
+    for (const [key, value] of Object.entries(patch)) {
+      if (!Array.isArray(value)) continue;
+      const isFileList = value.some(
+        (item) => item && typeof item === 'object' && 'url' in item,
+      );
+      if (!isFileList) continue;
+      result[key] = value
+        .filter((item) => item && attached.has(item.name))
+        .map((item) => {
+          const stored = attached.get(item.name);
+          return {
+            name: stored.name,
+            label: String(item.label ?? stored.label ?? '').slice(0, 500),
+            // Для старых файлов (не наш формат имени) оставляем сохранённый URL
+            url: isStoredFileName(stored.name) ? this.fileUrl(stored.name) : stored.url,
+            mimetype: stored.mimetype,
+          };
+        });
+    }
+    return result;
+  }
+
+  // Удалить файл можно только у документа, к которому есть доступ на изменение,
+  // и только если файл прикреплён именно к этому документу
+  async removeReportFile(user, { reportId, name }: { reportId: number; name: string }) {
+    const report = await this.getReportForUser(user, reportId);
+    this.assertEditable(user, report);
+    if (!isStoredFileName(name) || !this.attachedFiles(report.content).has(name)) {
+      throw new HttpException('Файл не найден в документе', HttpStatus.NOT_FOUND);
+    }
+    await this.filesService.removeFile({ name });
+    return { removed: name };
+  }
+
+  // Отправить на проверку можно только подписанный документ
+  async sendReport(user, { id }) {
+    const report = await this.getReportForUser(user, id);
+    this.assertStatus(
+      report,
+      [REPORT_STATUS.SIGNED],
+      'Отправить можно только подписанный документ',
+    );
+    await this.updateReportStatus(report.id, REPORT_STATUS.SENT);
+  }
+
+  // Эмитент может отозвать свой подписанный/отправленный документ,
+  // сотрудник биржи — отклонить отправленный или отозвать принятие
+  async rejectReport(user, { id }) {
+    const report = await this.getReportForUser(user, id);
+    const allowed = isStaff(user)
+      ? [REPORT_STATUS.SENT, REPORT_STATUS.ACCEPTED, REPORT_STATUS.SIGNED]
+      : [REPORT_STATUS.SENT, REPORT_STATUS.SIGNED];
+    this.assertStatus(report, allowed, 'Документ в текущем статусе нельзя отклонить');
+    return this.updateReportStatus(report.id, REPORT_STATUS.REJECTED);
+  }
+
+  // Публичный просмотр: принятый документ доступен всем,
+  // остальные — только своей компании и сотрудникам биржи
+  async getReportForView(user, id: unknown) {
+    const reportId = Number(id);
+    if (!Number.isInteger(reportId) || reportId <= 0) {
+      throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
+    }
+    const report = await this.getReportById(reportId);
+    const canView =
+      report &&
+      (Number(report.statusId) === REPORT_STATUS.ACCEPTED ||
+        isStaff(user) ||
+        (user && report.companyId === user.companyId));
+    if (!canView) {
+      throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
+    }
+    return report;
   }
 
   async getReportById(id: number) {
@@ -229,11 +409,8 @@ export class ReportsService {
     return report;
   }
 
-  async getSignPayload(id: number) {
-    const report = await this.getReportById(id);
-    if (!report) {
-      throw new HttpException('Отчёт не найден', HttpStatus.NOT_FOUND);
-    }
+  async getSignPayload(user, id: number) {
+    const report = await this.getReportForUser(user, id);
     return { payload: JSON.stringify(report.content ?? {}) };
   }
 
@@ -479,23 +656,24 @@ export class ReportsService {
     }
   }
 
-  async removeReport({ reportId }) {
-    const report = await this.reportRepository.findByPk(reportId);
-    // if report type listing need delete content files
-    if (report.typeId === 2) {
-      const content = report.content;
-      for (let field in content) {
-        if (Array.isArray(content[field]) && content[field].length > 0) {
-          console.log('content', content[field]);
-          await this.filesService.removeFile(content[field][0]);
-        }
-      }
+  // Удалить можно черновик, отклонённый или подписанный (но не отправленный/принятый) документ.
+  // Эмитент — только свой, из сотрудников биржи — только администратор.
+  async removeReport(user, { reportId }) {
+    if (isStaff(user) && !isAdmin(user)) {
+      throw new ForbiddenException('Недостаточно прав для удаления документа');
     }
-    await this.reportRepository.destroy({
-      where: {
-        id: reportId,
-      },
-    });
+    const report = await this.getReportForUser(user, reportId);
+    this.assertStatus(
+      report,
+      REMOVABLE_STATUSES,
+      'Документ в текущем статусе нельзя удалить',
+    );
+    const files = [...this.attachedFiles(report.content).keys()];
+    await this.reportRepository.destroy({ where: { id: report.id } });
+    // Файлы удаляем после записи в БД; removeFile сам отбрасывает недопустимые имена
+    for (const name of files) {
+      await this.filesService.removeFile({ name });
+    }
   }
 
   async getOiKseReports({ oi_company_id, type }) {
