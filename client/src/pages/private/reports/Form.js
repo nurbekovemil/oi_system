@@ -46,7 +46,10 @@ import {
 import ListingModalForm from "../../../components/report/ListingModalForm";
 import ViewField from "../../../components/report/ViewField";
 import kseMark from "../../../assets/images/oi_logo.png";
-import { formatDisplayDate } from "../../../utils/formatDisplayValue";
+import {
+  formatDisplayDate,
+  formatFileLabel,
+} from "../../../utils/formatDisplayValue";
 import { useSheetPagination } from "../../../hooks/useSheetPagination";
 import EdsCert from "../../../components/eds/EdsCert";
 import { useSelector } from "react-redux";
@@ -465,7 +468,10 @@ const ReportForm = () => {
     >
       <div
         ref={printContentRef}
-        className={`report-sheet${formType === "view" ? " report-view" : ""}`}
+        className={`report-sheet${formType === "view" ? " report-view" : ""}${
+          // Приложение 2-1 (tempId 1) — длинное, с таблицами: шрифты мельче
+          formType === "view" && tempId == 1 ? " report-view--compact" : ""
+        }`}
       >
         {formType === "view" && (
           <header className="rv-header">
@@ -978,11 +984,15 @@ const ReportForm = () => {
                                                 ?.url
                                             }
                                             target="_blank"
-                                          >
-                                            {
+                                            title={
                                               form.getFieldValue(list.field)[0]
                                                 ?.name
                                             }
+                                          >
+                                            {formatFileLabel(
+                                              form.getFieldValue(list.field)[0]
+                                                ?.name
+                                            )}
                                           </Button>
                                         )}
                                       </Space>

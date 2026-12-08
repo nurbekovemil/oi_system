@@ -58,12 +58,17 @@ const gridLines = (grid) => {
   return lines.map((cols) => ({ kind: "line", els: cols }));
 };
 
-// Делит блок на строки: таблица antd — по <tr>, сетка «rows» — по линиям.
+// Делит блок на строки: таблица antd — по <tr>, сетка «rows» — по линиям,
+// список документов листингового отчёта — по строкам списка.
 // null, если делить нечего
 const split = (col) => {
   const rows = col.querySelectorAll(".ant-table-tbody > tr");
   if (rows.length) {
     return [...rows].map((tr) => ({ kind: "tr", els: [tr] }));
+  }
+  const listRows = col.querySelectorAll(".lg-list > .lg-row");
+  if (listRows.length) {
+    return [...listRows].map((row) => ({ kind: "block", els: [row] }));
   }
   const grids = [...col.children].filter((c) => c.classList.contains("ant-row"));
   if (grids.length) {
@@ -222,25 +227,37 @@ export const useSheetPagination = (sheetRef, enabled, deps = []) => {
 
     let frame = 0;
     let lastKey = "";
+    let alive = true;
+    const form = sheet.querySelector("form");
+    // Ключ — ширина листа и высота формы. Высоту самого листа брать нельзя:
+    // paginate фиксирует её через minHeight по числу страниц, и если
+    // содержимое подрастёт (догрузились шрифты, иконки), лист не изменится,
+    // пересчёта не будет, а строка уедет в промежуток между листами.
+    const sizeKey = () =>
+      `${sheet.offsetWidth}x${form ? form.offsetHeight : sheet.offsetHeight}`;
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         paginate(sheet);
-        lastKey = `${sheet.offsetWidth}x${sheet.offsetHeight}`;
+        lastKey = sizeKey();
       });
     };
 
     // Пересчёт при изменении содержимого или ширины. Собственные правки
-    // дают тот же размер, поэтому повторный вызов ничего не меняет.
+    // записаны в lastKey, поэтому повторный вызов ничего не меняет.
     const observer = new ResizeObserver(() => {
-      if (`${sheet.offsetWidth}x${sheet.offsetHeight}` !== lastKey) schedule();
+      if (sizeKey() !== lastKey) schedule();
     });
-    const form = sheet.querySelector("form");
     observer.observe(sheet);
     if (form) observer.observe(form);
     schedule();
+    // Шрифты могут догрузиться позже и поменять высоту строк
+    document.fonts?.ready.then(() => {
+      if (alive) schedule();
+    });
 
     return () => {
+      alive = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       reset(sheet);

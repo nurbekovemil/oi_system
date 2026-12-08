@@ -308,10 +308,10 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
     },
     {
       title: "Документы",
-      key: "reportsCount",
+      key: "acceptedReportsCount",
       width: 110,
       align: "center",
-      render: (_, company) => Number(company.reportsCount || 0),
+      render: (_, company) => Number(company.acceptedReportsCount || 0),
     },
     {
       title: "На сайте биржи",

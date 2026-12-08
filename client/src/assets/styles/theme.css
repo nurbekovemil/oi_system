@@ -1194,6 +1194,49 @@ body {
   line-height: 1.4;
 }
 
+/* Приложение 2-1: длинный отчёт с таблицами — шрифты и отступы мельче */
+.report-view.report-view--compact .rv-title {
+  font-size: 18px;
+}
+
+.report-view.report-view--compact .rv-company {
+  font-size: 14px;
+}
+
+.report-view.report-view--compact .rv-heading {
+  padding: 20px 0;
+}
+
+.report-view.report-view--compact .rv-field {
+  padding: 12px 0;
+}
+
+.report-view.report-view--compact .rv-label {
+  font-size: 12px;
+}
+
+.report-view.report-view--compact .rv-value {
+  font-size: 13px;
+}
+
+.report-view.report-view--compact form h1.ant-typography,
+.report-view.report-view--compact form h2.ant-typography,
+.report-view.report-view--compact form h3.ant-typography,
+.report-view.report-view--compact form h4.ant-typography,
+.report-view.report-view--compact form h5.ant-typography {
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.report-view.report-view--compact .ant-table,
+.report-view.report-view--compact .ant-table-tbody > tr > td {
+  font-size: 12px;
+}
+
+.report-view.report-view--compact .ant-table-thead > tr > th {
+  font-size: 11px;
+}
+
 /* Подпись ЭЦП внизу листа: в тон полям, без пунктира */
 .report-view form > .ant-row:last-child {
   margin-top: 24px;
@@ -1517,6 +1560,36 @@ body {
   max-width: 100%;
 }
 
+/* Ссылки «Отчет» / «Файл PDF»: длинный текст не выходит за край листа */
+.lg-actions .ant-btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  height: 32px;
+  padding: 0;
+  line-height: 1;
+}
+
+.lg-actions .ant-btn-link > .anticon {
+  display: inline-flex;
+  margin: 0;
+  font-size: 15px;
+}
+
+.lg-actions .ant-btn-link > .anticon svg {
+  margin: 0;
+}
+
+.lg-actions .ant-btn-link > span:not(.anticon) {
+  min-width: 0;
+  margin: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
 .lg-row--add {
   border-bottom: none;
   padding-top: 16px;
@@ -1561,6 +1634,146 @@ body {
   width: 300px;
   max-width: 100%;
   height: auto;
+}
+
+/* Шапка публичной страницы шириной с лист A4: меню слева, «Печать» справа */
+.public-topbar-card.ant-card {
+  width: 100%;
+  max-width: 210mm;
+  margin: 22px auto 0;
+  box-shadow: none;
+}
+
+.public-topbar-card.ant-card > .ant-card-body {
+  padding: 12px 18mm;
+}
+
+.public-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.public-topbar__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  min-width: 0;
+}
+
+.public-topbar__nav a {
+  color: var(--brand-strong);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.public-topbar__nav a:hover {
+  color: var(--brand);
+}
+
+/* Поля шапки совпадают с полями листа */
+@media (max-width: 860px) {
+  .public-topbar-card.ant-card > .ant-card-body {
+    padding: 12px 16px;
+  }
+}
+
+/* Телефон: «Печать» — кнопка-иконка, карточки почти во всю ширину
+   экрана, лист компактнее */
+@media (max-width: 576px) {
+  .public-page.ant-row {
+    margin-left: 0;
+    margin-right: 0;
+    padding: 0 16px;
+  }
+
+  .public-topbar-card.ant-card {
+    margin-top: 10px;
+  }
+
+  .public-topbar-card.ant-card > .ant-card-body {
+    padding: 10px 12px 10px 20px;
+  }
+
+  .public-topbar__nav {
+    gap: 6px 16px;
+  }
+
+  .public-topbar__nav a {
+    font-size: 12px;
+  }
+
+  .public-topbar__print.ant-btn .public-topbar__print-label {
+    display: none !important;
+  }
+
+  .public-topbar__print.ant-btn {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .public-topbar__print.ant-btn > .anticon + span {
+    margin-left: 0;
+  }
+
+  .public-report .ant-card.criclebox.report-view-card > .ant-card-body {
+    padding: 10px 0 0;
+  }
+
+  .public-report .report-sheet {
+    padding: 20px 20px;
+    border-radius: 12px;
+  }
+
+  .public-report .report-view .rv-brand {
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+
+  .public-report .report-view .rv-brand img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .public-report .report-view .rv-brand-name,
+  .public-report .report-view .rv-brand-sub {
+    font-size: 11px;
+  }
+
+  .public-report .report-view .rv-heading {
+    padding: 16px 0;
+  }
+
+  .public-report .report-view .rv-title {
+    font-size: 16px;
+  }
+
+  .public-report .report-view .rv-company {
+    font-size: 13px;
+  }
+
+  .public-report .report-view .rv-field {
+    padding: 10px 0;
+  }
+
+  .public-report .report-view .rv-label {
+    font-size: 12px;
+  }
+
+  .public-report .report-view .rv-value,
+  .public-report .report-view .ant-table {
+    font-size: 13px;
+  }
+  }
+
+  /* Подпись внизу страницы */
+  .public-page h5.ant-typography {
+    font-size: 12px;
 }
 
 /* Выбранное значение в Select — тёмным, подсказка (placeholder) остаётся серой.
@@ -1885,6 +2098,27 @@ body {
   .ant-menu-item-selected
   .sidenav-icon {
   background: var(--brand) !important;
+  color: #fff;
+}
+
+/* Наведение на активный пункт: таблетка остаётся белой, иконка — на
+   бирюзовой плашке (иначе правило :hover выше делает её белой на белом) */
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link:hover {
+  background: #fff;
+  color: var(--brand-strong);
+}
+
+.layout-dashboard
+  .sider-primary
+  .sidenav-menu
+  .ant-menu-item-selected
+  .sidenav-link:hover
+  .sidenav-icon {
+  background: var(--brand-strong) !important;
   color: #fff;
 }
 

@@ -26,6 +26,7 @@ import {
   CheckOutlined,
   ExclamationCircleOutlined,
   MoreOutlined,
+  GlobalOutlined,
 } from "@ant-design/icons";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -50,6 +51,22 @@ const { RangePicker } = DatePicker;
 
 const pageSizeOptions = [5, 10, 15, 20, 30];
 const ACCEPTED_STATUS_ID = 4;
+// Группа типов «Существенные факты»
+const FACTS_GROUP_ID = 2;
+// Отчёты (группа 1) с публичной страницей: Приложение 2-1 и листинговый отчёт
+const REPORTS_GROUP_ID = 1;
+const PUBLIC_REPORT_TEMP_IDS = [1, 2];
+
+// Публичная страница есть у принятых сущфактов, Приложения 2-1 и листинга
+const hasPublicPage = (report) => {
+  if (report.status.id !== ACCEPTED_STATUS_ID) return false;
+  const groupId = Number(report.type.groupId);
+  return (
+    groupId === FACTS_GROUP_ID ||
+    (groupId === REPORTS_GROUP_ID &&
+      PUBLIC_REPORT_TEMP_IDS.includes(Number(report.type.tempId)))
+  );
+};
 const FILTERS_STORAGE_KEY = "reportsListFilters";
 
 const parseId = (value) => {
@@ -133,8 +150,8 @@ const columns = [
     title: "Действие",
     key: "action",
     dataIndex: "action",
-    // «Квитанция» + «⋯» вместе с отступами ячейки — иначе появляется горизонтальный скролл
-    width: 220,
+    // «Квитанция» + публичная версия + «⋯» вместе с отступами ячейки — иначе появляется горизонтальный скролл
+    width: 300,
     align: "right",
   },
 ];
@@ -556,6 +573,26 @@ function NewReports({ scope = "processing" }) {
                 {primary.label}
               </Button>
             )}
+            {/* Принятый сущфакт, Приложение 2-1 или листинг: публичная страница */}
+            {hasPublicPage(report) && (
+                <Tooltip title="Публичная версия">
+                  {/* Обычная кнопка, не ссылка: <a> ломает размеры
+                      и центровку иконки. report-more-btn — квадратная
+                      кнопка-иконка без отступа у svg, как «⋯» */}
+                  <Button
+                    className="report-more-btn"
+                    icon={<GlobalOutlined />}
+                    aria-label="Публичная версия"
+                    onClick={() =>
+                      window.open(
+                        `/report/${report.type.id}/${report.type.tempId}/${report.id}`,
+                        "_blank",
+                        "noopener,noreferrer"
+                      )
+                    }
+                  />
+                </Tooltip>
+              )}
             {rest.length > 0 && (
               <Dropdown
                 trigger={["click"]}

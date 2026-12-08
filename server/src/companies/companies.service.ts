@@ -11,6 +11,7 @@ import { OiKse } from 'src/oi_kse/entities/oi_kse.entity';
 import * as bcrypt from 'bcryptjs';
 import { CompanyTemplates } from './entities/company-templates.entity';
 import { BeforeSync } from 'sequelize-typescript';
+import { ACCEPTED_STATUS_ID } from 'src/public/public.service';
 @Injectable()
 export class CompaniesService {
   constructor(
@@ -114,6 +115,12 @@ export class CompaniesService {
             '(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id")',
           ),
           'reportsCount',
+        ],
+        [
+          Sequelize.literal(
+            `(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID})`,
+          ),
+          'acceptedReportsCount',
         ],
         [
           Sequelize.literal(

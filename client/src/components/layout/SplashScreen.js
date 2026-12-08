@@ -59,8 +59,11 @@ const SplashScreen = () => {
   const slotRef = useRef(null);
   const bgRef = useRef(null);
   const waveRef = useRef(null);
+  // Без круга и полёта знака — просто растворяемся: при сниженной анимации
+  // и на публичной странице отчёта (там нет логотипа, куда лететь знаку)
   const reduceMotion = useRef(
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      window.location.pathname.startsWith("/report/")
   );
 
   // Знак стоит над «слотом» в разметке заставки, но не внутри слоя с кругом,

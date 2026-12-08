@@ -9,11 +9,9 @@ import {
   Spin,
   Table,
   Avatar,
-  Divider,
 } from "antd";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
-  EditOutlined,
   FileTextOutlined,
   PrinterOutlined,
   SafetyCertificateOutlined,
@@ -25,9 +23,9 @@ import {
   useGetReportTypeByIdQuery,
   useLazyGetReportsQuery,
 } from "../../../store/services/report-service";
-import public_logo from "../../../assets/images/public_view_logo.png";
 import kseMark from "../../../assets/images/oi_logo.png";
 import ViewField from "../../../components/report/ViewField";
+import { formatFileLabel } from "../../../utils/formatDisplayValue";
 import { useSheetPagination } from "../../../hooks/useSheetPagination";
 import { useReactToPrint } from "react-to-print";
 const btnStyle = {
@@ -134,58 +132,54 @@ const ReportPublicView = () => {
     isSuccessGetReportById && template.length > 0,
     [template, dataReportById]
   );
-  if (reportType == 2) {
-    return false;
-  }
 
   return (
-    <Row justify="center">
-      <Col span={20}>
+    <Row justify="center" className="public-page">
+      <Col xs={24} md={22} xl={20}>
         <Card
           bordered={false}
-          className="criclebox content-ant-public"
-          style={{ marginBottom: "0", marginTop: "22px", boxShadow: "none" }}
+          className="criclebox content-ant-public public-topbar-card"
         >
-          <Row align={"middle"} justify="space-between" gutter={[16, 12]}>
-            <Col flex="none">
-              <div className="public_logo">
-                <a href="https://www.kse.kg/ru" target="_blank">
-                  <img src={public_logo}></img>
-                </a>
-              </div>
-            </Col>
-            <Col flex="auto" style={{ display: "flex", justifyContent: "flex-end" }}>
-              <Space size={"small"} wrap split={<Divider type="vertical" />}>
-                <Button
-                  type="link"
-                  href="https://www.kse.kg/ru"
-                  target="_blank"
-                >
-                  Главная
-                </Button>
-                <Button
-                  type="link"
-                  href="https://www.kse.kg/ru/PublicInfo"
-                  target="_blank"
-                >
-                  Центр раскрытия информации
-                </Button>
-                <Button
-                  type="primary"
-                  style={{ ...btnStyle }}
-                  onClick={printHandler}
-                  icon={<PrinterOutlined />}
-                >
-                  Печать
-                </Button>
-              </Space>
-            </Col>
-          </Row>
+          {/* Шапка шириной с лист: меню слева, «Печать» справа */}
+          <div className="public-topbar">
+            <nav className="public-topbar__nav">
+              <a
+                href="https://www.kse.kg/ru"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Главная
+              </a>
+              <a
+                href="https://www.kse.kg/ru/PublicInfo"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Центр раскрытия информации
+              </a>
+            </nav>
+            <Button
+              type="primary"
+              className="public-topbar__print"
+              style={{ ...btnStyle }}
+              onClick={printHandler}
+              icon={<PrinterOutlined />}
+              aria-label="Печать"
+            >
+              <span className="public-topbar__print-label">Печать</span>
+            </Button>
+          </div>
         </Card>
       </Col>
-      <Col span={20} className="public-report">
+      <Col xs={24} md={22} xl={20} className="public-report">
         <Card bordered={false} className="criclebox report-view-card">
-          <div ref={printContentRef} className="report-sheet report-view">
+          {/* Приложение 2-1 (tempId 1) — длинное, с таблицами: шрифты мельче */}
+          <div
+            ref={printContentRef}
+            className={`report-sheet report-view${
+              tempId == 1 ? " report-view--compact" : ""
+            }`}
+          >
             <header className="rv-header">
               <div className="rv-brand">
                 <img src={kseMark} alt="" />
@@ -349,14 +343,19 @@ const ReportPublicView = () => {
                                     </div>
                                   </div>
                                   <div className="lg-actions">
-                                    {list.element === "form" && (
-                                      <Button
-                                        type="link"
-                                        icon={<EditOutlined />}
-                                      >
-                                        Отчет
-                                      </Button>
-                                    )}
+                                    {/* Раздел-форма листинга (Приложение 2-1)
+                                        — своя публичная страница */}
+                                    {list.element === "form" &&
+                                      form.getFieldValue(list.field) && (
+                                        <Button
+                                          type="link"
+                                          icon={<FileTextOutlined />}
+                                          href={`/report/${list.field}/${reportType}/${tempId}/${reportId}`}
+                                          target="_blank"
+                                        >
+                                          Отчет
+                                        </Button>
+                                      )}
                                     {list.element === "file" &&
                                       form.getFieldValue(list.field)?.[0] && (
                                         <Button
@@ -367,11 +366,15 @@ const ReportPublicView = () => {
                                               .url
                                           }
                                           target="_blank"
-                                        >
-                                          {
+                                          title={
                                             form.getFieldValue(list.field)[0]
                                               .name
                                           }
+                                        >
+                                          {formatFileLabel(
+                                            form.getFieldValue(list.field)[0]
+                                              .name
+                                          )}
                                         </Button>
                                       )}
                                   </div>

@@ -37,6 +37,14 @@ export const formatDisplayDate = (value) => {
 };
 
 
+// Подпись ссылки на вложенный файл: имена файлов на сервере — длинные UUID,
+// поэтому показываем только тип: "a1b2….PDF" -> "Файл PDF"
+export const formatFileLabel = (name) => {
+  const ext = String(name || "").split(".").pop();
+  return ext && ext !== name ? `Файл ${ext.toUpperCase()}` : "Файл";
+};
+
+
 // Период отчёта для списка: только Приложение 2-1 (tempId 1) и листинговый
 // отчёт (tempId 2) группы 1. period 5 — годовой, 1–4 — квартал.
 export const formatReportPeriod = (report) => {
