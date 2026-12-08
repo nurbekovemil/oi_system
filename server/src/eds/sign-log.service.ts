@@ -40,14 +40,13 @@ export class SignLogService {
   }
 
   private requestMeta(req) {
-    const forwarded = String(req?.headers?.['x-forwarded-for'] || '')
-      .split(',')[0]
-      .trim();
     return {
       userId: req?.user?.userId,
       companyId: req?.user?.companyId,
       userAgent: this.text(req?.headers?.['user-agent'], 500),
-      ip: this.text(forwarded || req?.ip, 100),
+      // req.ip учитывает X-Forwarded-For только от доверенного прокси (trust proxy в main.ts),
+      // первый элемент заголовка клиент может подделать.
+      ip: this.text(req?.ip || req?.socket?.remoteAddress, 100),
     };
   }
 
