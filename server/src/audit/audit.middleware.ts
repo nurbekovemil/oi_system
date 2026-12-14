@@ -54,6 +54,12 @@ export class AuditMiddleware implements NestMiddleware {
     next();
   }
 
+  // Служебные пояснения обработчика (например, что не совпало в сертификате)
+  private withExtra(body: object | undefined, extra: unknown) {
+    if (!extra || typeof extra !== 'object') return body;
+    return { ...(body || {}), ...extra };
+  }
+
   private async write(req: Request, res: Response, durationMs: number) {
     const anyReq = req as any;
     const path = String(req.originalUrl || req.url || '')
@@ -102,7 +108,10 @@ export class AuditMiddleware implements NestMiddleware {
       success,
       error: success ? undefined : this.auditService.text(errorMessage(response)),
       durationMs,
-      body: this.auditService.sanitizeBody(req.body, anyReq.file),
+      body: this.withExtra(
+        this.auditService.sanitizeBody(req.body, anyReq.file),
+        res.locals.auditExtra,
+      ),
       // req.ip учитывает X-Forwarded-For только от доверенного прокси (trust proxy в main.ts)
       ip: this.auditService.text(req.ip, 100),
       userAgent: this.auditService.text(req.headers['user-agent'], 500),

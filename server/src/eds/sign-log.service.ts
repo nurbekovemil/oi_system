@@ -98,7 +98,11 @@ export class SignLogService {
       status: isHttp ? error.getStatus() : 500,
       cert: this.json(body?.cert),
       device: this.json(body?.device),
-      details: isHttp ? undefined : this.json({ stack: this.text(error?.stack, 4000) }),
+      details: error?.certCheck
+        ? this.json({ 'Проверка сертификата': error.certCheck })
+        : isHttp
+          ? undefined
+          : this.json({ stack: this.text(error?.stack, 4000) }),
     });
   }
 

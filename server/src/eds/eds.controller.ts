@@ -32,6 +32,10 @@ export class EdsController {
     try {
       return await action();
     } catch (error) {
+      // Детали проверки сертификата — в журнал действий (см. AuditMiddleware)
+      if (error?.certCheck && req?.res?.locals) {
+        req.res.locals.auditExtra = { 'Проверка сертификата': error.certCheck };
+      }
       await this.signLogService.recordServer(req, tokenKind, stage, error, body);
       throw error;
     }

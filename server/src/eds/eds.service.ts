@@ -209,6 +209,18 @@ export class EdsService {
     return Array.from(out).filter(Boolean);
   }
 
+  // Поля сертификата, где есть номера длиной 10–16 цифр: { INN: '…', serialNumber: '…' }.
+  private certNumberFields(cert): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!cert || typeof cert !== 'object') return out;
+    Object.entries(cert).forEach(([key, value]) => {
+      if (value == null || typeof value === 'object') return;
+      const parts = String(value).match(/\d{10,16}/g);
+      if (parts) out[key] = parts.join(', ');
+    });
+    return out;
+  }
+
   private async assertCertOwner(userId: number, cert) {
     const user = await this.UsersService.findUserByPk(userId);
     const userInn = this.digits(user?.inn);
@@ -227,10 +239,21 @@ export class EdsService {
       `[cert-owner] userId=${userId}: сертификат не совпал с профилем. Поля сертификата: ${Object.keys(cert || {}).join(', ')}`,
     );
     const owner = cert?.commonName ? ` на имя ${cert.commonName}` : '';
-    throw new HttpException(
+    const error = new HttpException(
       `Выбранный сертификат${owner} не соответствует данным вашей учётной записи. Пожалуйста, проверьте ПИН в профиле или выберите сертификат, выданный на ваше имя.`,
       HttpStatus.FORBIDDEN,
     );
+    // Что с чем сравнивали — только для журналов администратора, клиенту не уходит.
+    const profileName = [user?.lastName, user?.firstName]
+      .filter(Boolean)
+      .join(' ');
+    (error as any).certCheck = {
+      'Профиль': profileName || user?.login || `userId ${userId}`,
+      'ПИН в профиле': userInn,
+      'Владелец сертификата': cert?.commonName || '—',
+      'Номера в сертификате': this.certNumberFields(cert),
+    };
+    throw error;
   }
 
   private async isAdmin(roles) {
