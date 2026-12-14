@@ -34,9 +34,18 @@ export class CompaniesController {
     return this.companiesService.create(createCompanyDto);
   }
 
-  @Roles(...STAFF_ROLES)
+  // Сотрудник меняет любую компанию. Эмитент (старый клиент шлёт сюда
+  // сохранение профиля) — только свою.
   @Put()
-  updateCompany(@Body() updateCompanyDto: UpdateCompanyDto) {
+  updateCompany(@Request() req, @Body() updateCompanyDto: UpdateCompanyDto) {
+    if (!isStaff(req.user)) {
+      const companyId = req.user?.companyId;
+      const id = (updateCompanyDto as any)?.id;
+      if (!companyId || (id != null && Number(id) !== companyId)) {
+        throw new ForbiddenException('Нет доступа');
+      }
+      return this.companiesService.updateCompany({ ...updateCompanyDto, id: companyId } as any);
+    }
     return this.companiesService.updateCompany(updateCompanyDto);
   }
 

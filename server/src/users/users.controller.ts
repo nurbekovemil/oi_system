@@ -31,9 +31,16 @@ export class UsersController {
     return this.usersService.createUser(req.user, createUserDto);
   }
 
-  @Roles(...STAFF_ROLES)
+  // Сотрудник меняет любого пользователя. Эмитент (старый клиент шлёт сюда
+  // сохранение профиля) — только себя и только ФИО и ПИН.
   @Put()
   updateUser(@Request() req, @Body() updateUserDto: UpdateUserDto) {
+    if (!isStaff(req.user)) {
+      if (updateUserDto?.id != null && Number(updateUserDto.id) !== req.user.userId) {
+        throw new ForbiddenException('Нет доступа');
+      }
+      return this.usersService.updateProfile(req.user.userId, updateUserDto);
+    }
     return this.usersService.updateUser(req.user, updateUserDto);
   }
 
