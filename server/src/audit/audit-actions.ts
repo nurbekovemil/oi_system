@@ -39,6 +39,8 @@ const RULES: ActionRule[] = [
 
   // Пользователи
   { method: 'POST', pattern: /^\/users$/, category: 'users', action: 'Создание пользователя', entity: 'user', id: fromResponse },
+  { method: 'PUT', pattern: /^\/users\/profile$/, category: 'users', action: 'Изменение своего профиля', entity: 'user', id: fromResponse },
+  { method: 'PUT', pattern: /^\/companies\/profile$/, category: 'companies', action: 'Изменение своей компании из профиля', entity: 'company', id: fromResponse },
   { method: 'PUT', pattern: /^\/users$/, category: 'users', action: 'Изменение пользователя', entity: 'user', id: fromBody('id') },
   { method: 'POST', pattern: /^\/users\/delete$/, category: 'users', action: 'Удаление пользователя', entity: 'user', id: fromBody('id') },
   { method: 'POST', pattern: /^\/users\/(\d+)\/unlock$/, category: 'users', action: 'Разблокировка пользователя', entity: 'user', id: fromParam() },

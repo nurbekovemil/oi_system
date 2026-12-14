@@ -18,6 +18,15 @@ const userApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Users"],
     }),
+    // Свой профиль (доступно любой роли)
+    updateProfile: builder.mutation({
+      query: (data) => ({
+        url: "users/profile",
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["Users"],
+    }),
     getUsers: builder.query({
       query: ({ page, limit, search, companyId, role, status }) => {
         const params = new URLSearchParams({ page, limit });
@@ -75,4 +84,5 @@ export const {
   useGetUserStatsQuery,
   useLazyCheckLoginQuery,
   useUnlockUserMutation,
+  useUpdateProfileMutation,
 } = userApi;

@@ -5,14 +5,12 @@ import { Row, Col, Card, Button, Typography, Input, Form } from "antd";
 import { SaveOutlined } from "@ant-design/icons";
 import {
   useGetUserTemplateQuery,
-  useUpdateUserMutation,
+  useUpdateProfileMutation,
 } from "../../store/services/user-service";
-import { useNavigate } from "react-router-dom";
 
 const { Title } = Typography;
 
 const ProfileUser = ({ user, btnStyle }) => {
-  const navigate = useNavigate();
   const [userForm] = Form.useForm();
 
   const {
@@ -20,10 +18,10 @@ const ProfileUser = ({ user, btnStyle }) => {
     isSuccess: isSuccessUserProfileTemplate,
   } = useGetUserTemplateQuery("profile");
 
-  const [updateUser, {}] = useUpdateUserMutation();
+  const [updateProfile, { isLoading }] = useUpdateProfileMutation();
 
   const updateUserProfileHandler = (values) => {
-    updateUser({ ...values, id: user.id });
+    updateProfile(values);
   };
 
   useEffect(() => {
@@ -60,6 +58,7 @@ const ProfileUser = ({ user, btnStyle }) => {
                 type="primary"
                 htmlType="submit"
                 icon={<SaveOutlined />}
+                loading={isLoading}
                 style={{
                   ...btnStyle,
                   width: "100%",

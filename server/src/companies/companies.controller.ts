@@ -40,6 +40,16 @@ export class CompaniesController {
     return this.companiesService.updateCompany(updateCompanyDto);
   }
 
+  // Своя компания из профиля: id берём из токена, а не из тела запроса
+  @Put('profile')
+  updateOwnCompany(@Request() req, @Body() body) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new ForbiddenException('Учётная запись не привязана к компании');
+    }
+    return this.companiesService.updateCompany({ ...body, id: companyId });
+  }
+
   @Roles(...STAFF_ROLES)
   @Get('/')
   getCompanies(@Query() query) {

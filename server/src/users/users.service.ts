@@ -246,6 +246,21 @@ export class UsersService implements OnModuleInit {
       },
     });
   }
+  async updateProfile(userId: number, body) {
+    const user = await this.findUserByPk(userId);
+    if (!user) {
+      throw new HttpException('Пользователь не найден', HttpStatus.NOT_FOUND);
+    }
+    for (const field of ['firstName', 'lastName', 'inn']) {
+      if (body?.[field] !== undefined) {
+        user[field] = String(body[field] ?? '').trim().slice(0, 255);
+      }
+    }
+    await user.save();
+    const { id, firstName, lastName, inn } = user;
+    return { id, firstName, lastName, inn };
+  }
+
   async updateUser(actor, updateUserDto: UpdateUserDto) {
     const user = await this.findUserByPk(updateUserDto?.id);
     if (!user) {

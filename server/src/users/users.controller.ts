@@ -37,6 +37,12 @@ export class UsersController {
     return this.usersService.updateUser(req.user, updateUserDto);
   }
 
+  // Свой профиль: любой вошедший пользователь меняет только своё ФИО и ПИН
+  @Put('profile')
+  updateProfile(@Request() req, @Body() body) {
+    return this.usersService.updateProfile(req.user.userId, body);
+  }
+
   @Roles(...STAFF_ROLES)
   @Get()
   findAll(@Query() query) {

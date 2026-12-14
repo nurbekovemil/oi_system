@@ -4,15 +4,14 @@ import { SaveOutlined } from "@ant-design/icons";
 import {
   useGetCompanyByIdQuery,
   useGetCompanyTemplateQuery,
-  useUpdateCompanyMutation,
+  useUpdateOwnCompanyMutation,
 } from "../../store/services/company-service";
 const { Title } = Typography;
 
 const ProfileCompany = ({ user, btnStyle }) => {
   const [companyForm] = Form.useForm();
 
-  const [updateCompany, { isSuccess: isSuccessUpdated }] =
-    useUpdateCompanyMutation();
+  const [updateOwnCompany, { isLoading }] = useUpdateOwnCompanyMutation();
 
   const { data: dataCompanyTemplate, isSuccess: isSuccessCompanyTemplate } =
     useGetCompanyTemplateQuery("upd");
@@ -21,14 +20,14 @@ const ProfileCompany = ({ user, btnStyle }) => {
     useGetCompanyByIdQuery(user.companyId);
 
   const updateCompanyProfileHandler = (values) => {
-    updateCompany({ ...values, id: dataGetCompanyId.id });
+    updateOwnCompany(values);
   };
 
   useEffect(() => {
     if (isSuccessGetCompanyId) {
       companyForm.setFieldsValue(dataGetCompanyId);
     }
-  }, [isSuccessGetCompanyId]);
+  }, [isSuccessGetCompanyId, dataGetCompanyId]);
   return (
     <Card
       bordered={false}
@@ -58,6 +57,7 @@ const ProfileCompany = ({ user, btnStyle }) => {
                 type="primary"
                 htmlType="submit"
                 icon={<SaveOutlined />}
+                loading={isLoading}
                 style={{
                   ...btnStyle,
                   width: "100%",

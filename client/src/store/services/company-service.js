@@ -21,6 +21,15 @@ const companyApi = api.injectEndpoints({
       }),
       invalidatesTags: ["UpdateCompany", "Company"],
     }),
+    // Своя компания из профиля (доступно любой роли)
+    updateOwnCompany: builder.mutation({
+      query: (data) => ({
+        url: "companies/profile",
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["UpdateCompany", "Company"],
+    }),
     getCompanies: builder.query({
       query: ({ page, limit, search, link, users }) => {
         const params = new URLSearchParams({ page, limit });
@@ -97,4 +106,5 @@ export const {
   useRemoveCompanyOiKseLinkMutation,
   useLazyGetCompanyByIdQuery,
   useRemoveCompanyMutation,
+  useUpdateOwnCompanyMutation,
 } = companyApi;

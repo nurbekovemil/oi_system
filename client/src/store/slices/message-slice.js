@@ -2,6 +2,7 @@ import { createSlice } from "@reduxjs/toolkit";
 import reportApi from "../services/report-service";
 import authApi from "../services/auth-service";
 import userApi from "../services/user-service";
+import companyApi from "../services/company-service";
 import edsApi from "../services/eds-service";
 import { notification } from "antd";
 
@@ -126,6 +127,30 @@ const messageSlice = createSlice({
       userApi.endpoints.updateUser.matchFulfilled,
       () => {
         showMessage("Данные пользователя успешно обновлены", "success");
+      }
+    );
+    builder.addMatcher(userApi.endpoints.updateProfile.matchFulfilled, () => {
+      showMessage("Данные профиля сохранены", "success");
+    });
+    builder.addMatcher(
+      userApi.endpoints.updateProfile.matchRejected,
+      (state, { payload }) => {
+        showMessage(
+          extractErrorMessage(payload, "Не удалось сохранить профиль"),
+          "error"
+        );
+      }
+    );
+    builder.addMatcher(companyApi.endpoints.updateOwnCompany.matchFulfilled, () => {
+      showMessage("Данные компании сохранены", "success");
+    });
+    builder.addMatcher(
+      companyApi.endpoints.updateOwnCompany.matchRejected,
+      (state, { payload }) => {
+        showMessage(
+          extractErrorMessage(payload, "Не удалось сохранить данные компании"),
+          "error"
+        );
       }
     );
     builder.addMatcher(

@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import authApi from "../services/auth-service";
+import userApi from "../services/user-service";
 
 const initialState = {
   isAuthenticated: false,
@@ -32,6 +33,10 @@ const authSlice = createSlice({
     builder.addMatcher(authApi.endpoints.checkAuth.matchFulfilled, setCredentials);
     builder.addMatcher(authApi.endpoints.changePassword.matchFulfilled, setCredentials);
     builder.addMatcher(authApi.endpoints.logout.matchFulfilled, logoutHandler);
+    // Профиль сохранён — обновляем данные пользователя без перезагрузки
+    builder.addMatcher(userApi.endpoints.updateProfile.matchFulfilled, (state, action) => {
+      if (state.user) state.user = { ...state.user, ...action.payload };
+    });
   },
 });
 export const { logout } = authSlice.actions;
