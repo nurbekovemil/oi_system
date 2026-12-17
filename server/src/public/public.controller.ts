@@ -1,5 +1,5 @@
 import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
-import { PublicService, ReportsQuery } from './public.service';
+import { CompaniesQuery, PublicService, ReportsQuery } from './public.service';
 
 // Публичное API без авторизации. Отдаются только принятые отчёты (statusId = 4).
 @Controller('public')
@@ -7,8 +7,13 @@ export class PublicController {
   constructor(private readonly publicService: PublicService) {}
 
   // GET /public/companies?page=1&limit=20&search=банк
+  //   &listing=true|false   — есть принятые листинговые отчёты
+  //   &cri=true|false       — есть принятые отчёты раскрытия информации (ЦРИ)
+  //   &category=A|B|C|temp_delisting|delisted
+  //   &sort=name|listing|cri|category|listing_date|reports_count|last_report
+  //   &order=asc|desc       — по умолчанию: name, category — asc; остальные — desc
   @Get('companies')
-  getCompanies(@Query() query) {
+  getCompanies(@Query() query: CompaniesQuery) {
     return this.publicService.getCompanies(query);
   }
 

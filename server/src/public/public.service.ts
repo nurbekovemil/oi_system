@@ -6,8 +6,16 @@ import { Report } from 'src/reports/entities/report.entity';
 import { ReportTypes } from 'src/reports/entities/report-types.entity';
 import { ReportGroups } from 'src/reports/entities/report-groups.entity';
 
+import {
+  ACCEPTED_STATUS_ID,
+  IS_CRI_SQL,
+  IS_LISTED_SQL,
+  LISTING_CATEGORIES,
+  LISTING_CATEGORY_RANK_SQL,
+} from 'src/companies/company-disclosure';
+
 // Публично отдаём только принятые отчёты.
-export const ACCEPTED_STATUS_ID = 4;
+export { ACCEPTED_STATUS_ID };
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -25,6 +33,19 @@ const COMPANY_PUBLIC_ATTRS = [
   'director',
   'accounting',
   'position',
+  'industry',
+  'auditor',
+  'registrar',
+  'market_maker',
+  'profile_status',
+  'listing_category',
+  'listing_date',
+];
+
+// Листинг и ЦРИ — по принятым отчётам эмитента
+const DISCLOSURE_ATTRS: [any, string][] = [
+  [Sequelize.literal(IS_LISTED_SQL), 'is_listed'],
+  [Sequelize.literal(IS_CRI_SQL), 'is_cri'],
 ];
 
 const ACCEPTED_COUNT_SQL = `(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID})::int`;
@@ -64,6 +85,51 @@ function toDate(value: unknown, name: string): Date | undefined {
   return date;
 }
 
+function toBool(value: unknown, name: string): boolean | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const text = String(value).toLowerCase();
+  if (['true', '1', 'yes'].includes(text)) return true;
+  if (['false', '0', 'no'].includes(text)) return false;
+  throw new HttpException(
+    `Параметр ${name} должен быть true или false`,
+    HttpStatus.BAD_REQUEST,
+  );
+}
+
+function oneOf(value: unknown, name: string, allowed: string[]): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const text = String(value);
+  if (!allowed.includes(text)) {
+    throw new HttpException(
+      `Параметр ${name} должен быть одним из: ${allowed.join(', ')}`,
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  return text;
+}
+
+// Сортировка публичного списка: выражение и направление по умолчанию
+const COMPANY_SORTS: Record<string, { by: any; order: 'ASC' | 'DESC' }> = {
+  name: { by: 'name', order: 'ASC' },
+  listing: { by: Sequelize.literal(IS_LISTED_SQL), order: 'DESC' },
+  cri: { by: Sequelize.literal(IS_CRI_SQL), order: 'DESC' },
+  category: { by: Sequelize.literal(LISTING_CATEGORY_RANK_SQL), order: 'ASC' },
+  listing_date: { by: 'listing_date', order: 'DESC' },
+  reports_count: { by: Sequelize.literal(ACCEPTED_COUNT_SQL), order: 'DESC' },
+  last_report: { by: Sequelize.literal(LAST_ACCEPTED_SQL), order: 'DESC' },
+};
+
+export interface CompaniesQuery {
+  page?: string;
+  limit?: string;
+  search?: string;
+  listing?: string;
+  cri?: string;
+  category?: string;
+  sort?: string;
+  order?: string;
+}
+
 function paging(query: { page?: string; limit?: string }) {
   const page = toInt(query.page, 'page') ?? 1;
   const limit = Math.min(toInt(query.limit, 'limit') ?? DEFAULT_LIMIT, MAX_LIMIT);
@@ -91,21 +157,46 @@ export class PublicService {
     ];
   }
 
-  async getCompanies(query: { page?: string; limit?: string; search?: string }) {
+  async getCompanies(query: CompaniesQuery) {
     const { page, limit, offset } = paging(query);
     const search = String(query.search ?? '').trim();
-    const where: WhereOptions = search ? { name: { [Op.iLike]: `%${search}%` } } : {};
+    const listing = toBool(query.listing, 'listing');
+    const cri = toBool(query.cri, 'cri');
+    const category = oneOf(query.category, 'category', LISTING_CATEGORIES);
+    const sortKey = oneOf(query.sort, 'sort', Object.keys(COMPANY_SORTS)) ?? 'name';
+    const order = oneOf(query.order?.toLowerCase(), 'order', ['asc', 'desc']);
+
+    const and: WhereOptions[] = [];
+    if (search) and.push({ name: { [Op.iLike]: `%${search}%` } });
+    if (listing !== undefined) {
+      and.push(Sequelize.literal(listing ? IS_LISTED_SQL : `NOT ${IS_LISTED_SQL}`));
+    }
+    if (cri !== undefined) {
+      and.push(Sequelize.literal(cri ? IS_CRI_SQL : `NOT ${IS_CRI_SQL}`));
+    }
+    if (category) and.push({ listing_category: category });
+
+    const sort = COMPANY_SORTS[sortKey];
+    const direction = order ? (order.toUpperCase() as 'ASC' | 'DESC') : sort.order;
+    // Пустые значения — в конце, при равенстве — по названию
+    const orderBy: any[] = [[sort.by, `${direction} NULLS LAST`]];
+    if (sortKey !== 'name') orderBy.push(['name', 'ASC']);
+
     const { count, rows } = await this.companyRepository.findAndCountAll({
-      where,
+      where: and.length ? { [Op.and]: and } : {},
       attributes: [
         'id',
         'name',
         'opforma',
         'activity',
+        'industry',
+        'listing_category',
+        'listing_date',
+        ...DISCLOSURE_ATTRS,
         [Sequelize.literal(ACCEPTED_COUNT_SQL), 'reportsCount'],
         [Sequelize.literal(LAST_ACCEPTED_SQL), 'lastReportDate'],
       ],
-      order: [['name', 'ASC']],
+      order: orderBy,
       limit,
       offset,
     });
@@ -116,6 +207,7 @@ export class PublicService {
     const company = await this.companyRepository.findByPk(id, {
       attributes: [
         ...COMPANY_PUBLIC_ATTRS,
+        ...DISCLOSURE_ATTRS,
         [Sequelize.literal(ACCEPTED_COUNT_SQL), 'reportsCount'],
         [Sequelize.literal(LAST_ACCEPTED_SQL), 'lastReportDate'],
       ],

@@ -11,21 +11,19 @@ import { OiKse } from 'src/oi_kse/entities/oi_kse.entity';
 import * as bcrypt from 'bcryptjs';
 import { CompanyTemplates } from './entities/company-templates.entity';
 import { DataType } from 'sequelize-typescript';
-import { ACCEPTED_STATUS_ID } from 'src/public/public.service';
+import {
+  ACCEPTED_STATUS_ID,
+  IS_CRI_SQL,
+  IS_LISTED_SQL,
+  LISTING_CATEGORIES,
+  PROFILE_STATUSES,
+} from './company-disclosure';
 
-export const PROFILE_STATUSES = ['active', 'inactive', 'suspended', 'liquidated'];
-export const LISTING_CATEGORIES = ['A', 'B', 'C', 'temp_delisting', 'delisted'];
 const STAFF_TEXT_FIELDS = [
   'industry', 'auditor', 'registrar', 'market_maker', 'profile_status',
 ];
 
-// Листинг и ЦРИ не хранятся, а следуют из принятых отчётов компании:
-// «Отчет листинговых компаний» — листинг, любые другие (2-1, существенные факты) — ЦРИ
-export const LISTING_REPORT_TYPE_ID = 2;
-const acceptedReportsOf = (typeCondition: string) =>
-  `EXISTS(SELECT 1 FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID} AND reports."typeId" ${typeCondition})`;
-const IS_LISTED_SQL = acceptedReportsOf(`= ${LISTING_REPORT_TYPE_ID}`);
-const IS_CRI_SQL = acceptedReportsOf(`<> ${LISTING_REPORT_TYPE_ID}`);
+// Листинг и ЦРИ вычисляются из принятых отчётов (см. company-disclosure.ts)
 const DERIVED_ATTRIBUTES: [any, string][] = [
   [Sequelize.literal(IS_LISTED_SQL), 'is_listed'],
   [Sequelize.literal(IS_CRI_SQL), 'is_cri'],
