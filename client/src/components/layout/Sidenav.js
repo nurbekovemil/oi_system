@@ -41,7 +41,7 @@ const menuList = [
   },
   {
     path: "/dashboard/companies",
-    label: "Компании",
+    label: "Эмитенты",
     icon: <BankOutlined />,
     role: ["ADMIN", "MODERATOR"],
   },

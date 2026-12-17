@@ -155,7 +155,7 @@ const itemsReports = [
 
 const columnsUsers = [
   {
-    title: "Компания",
+    title: "Эмитент",
     dataIndex: "name",
     key: "name",
   },

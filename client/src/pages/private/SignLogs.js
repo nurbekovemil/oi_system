@@ -267,7 +267,7 @@ function SignLogs() {
           <Input
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="Логин, фамилия, компания, текст ошибки"
+            placeholder="Логин, фамилия, эмитент, текст ошибки"
             style={{ width: 320 }}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}

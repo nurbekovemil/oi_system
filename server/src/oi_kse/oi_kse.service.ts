@@ -23,7 +23,7 @@ export class OiKseService {
       },
     });
     if (!company) {
-      throw new HttpException('Компания не найдено!', HttpStatus.BAD_REQUEST);
+      throw new HttpException('Эмитент не найден!', HttpStatus.BAD_REQUEST);
     }
 
     const reports = await this.reportsService.getOiKseReports({

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CompanyFormDrawer from "../../../components/company/CompanyFormDrawer";
 import {
   Card,
+  Col,
+  Row,
   Typography,
   Button,
   Table,
@@ -17,10 +19,7 @@ import {
 } from "antd";
 import { useParams, Link } from "react-router-dom";
 import {
-  SolutionOutlined,
-  TeamOutlined,
-  ProjectOutlined,
-  LinkOutlined,
+  EditOutlined,
   FormOutlined,
   PlusOutlined,
   DeleteOutlined,
@@ -38,7 +37,14 @@ import {
 import { useGetReportsQuery } from "../../../store/services/report-service";
 import { useGetUsersQuery } from "../../../store/services/user-service";
 import AboutCompany from "../../../components/company/AboutCompany";
-const { Title } = Typography;
+import {
+  CompanyAvatar,
+  CompanyDisclosureTags,
+  ListingCategoryTag,
+  ProfileStatusTag,
+} from "../../../components/company/companyMeta";
+import { filled } from "../../../components/user/userUi";
+const { Title, Text } = Typography;
 
 const usersColumns = [
   {
@@ -104,50 +110,16 @@ const CompanyView = () => {
     limit: 100,
     companyId: id,
   });
-  const { data: reportsData } = useGetReportsQuery({
-    page: 1,
-    limit: 100,
+  // Отчёты листаются постранично на сервере
+  const [reportsPage, setReportsPage] = useState({ current: 1, pageSize: 10 });
+  const { data: reportsData, isFetching: reportsLoading } = useGetReportsQuery({
+    page: reportsPage.current,
+    limit: reportsPage.pageSize,
     companyId: id,
   });
-
-  const tabList = [
-    {
-      key: "about",
-      tab: (
-        <span>
-          <SolutionOutlined />
-          Профиль компании
-        </span>
-      ),
-    },
-    {
-      key: "employees",
-      tab: (
-        <span>
-          <TeamOutlined />
-          Пользователи
-        </span>
-      ),
-    },
-    {
-      key: "reports",
-      tab: (
-        <span>
-          <ProjectOutlined />
-          Отчеты
-        </span>
-      ),
-    },
-    {
-      key: "links",
-      tab: (
-        <span>
-          <LinkOutlined />
-          Связка OI/KSE
-        </span>
-      ),
-    },
-  ];
+  useEffect(() => {
+    setReportsPage((page) => ({ ...page, current: 1 }));
+  }, [id]);
 
   const users =
     usersData?.rows?.map((user) => ({
@@ -247,13 +219,21 @@ const CompanyView = () => {
     }
   };
 
-  const contentList = {
-    about: <AboutCompany data={data} />,
-    employees: (
-      <>
-        <Space align="center" style={{ marginLeft: "24px" }}>
-          <Title level={5}>Пользователи: {usersData?.count || 0}</Title>
-        </Space>
+  const cardTitle = (text, count) => (
+    <Title level={5} style={{ margin: 0 }}>
+      {text}
+      <Text type="secondary" style={{ fontWeight: 400, marginLeft: 8 }}>
+        {count || 0}
+      </Text>
+    </Title>
+  );
+
+  const usersCard = (
+    <Card
+      bordered={false}
+      className="criclebox tablespace mb-24"
+      title={cardTitle("Пользователи", usersData?.count)}
+    >
         <Table
           columns={usersColumns}
           dataSource={users}
@@ -261,39 +241,56 @@ const CompanyView = () => {
           locale={{ emptyText: "Пусто" }}
           pagination={false}
         />
-      </>
-    ),
-    reports: (
-      <>
-        <Space align="center" style={{ marginLeft: "24px" }}>
-          <Title level={5}>Отчеты: {reportsData?.count || 0}</Title>
-        </Space>
+    </Card>
+  );
+
+  const reportsCard = (
+    <Card
+      bordered={false}
+      className="criclebox tablespace mb-24"
+      title={cardTitle("Отчеты", reportsData?.count)}
+    >
         <Table
           columns={reportsColumns}
           dataSource={reports}
           className="ant-border-space"
           locale={{ emptyText: "Пусто" }}
-          pagination={false}
+          loading={reportsLoading}
+          pagination={{
+            current: reportsPage.current,
+            pageSize: reportsPage.pageSize,
+            total: reportsData?.count || 0,
+            hideOnSinglePage: true,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            size: "small",
+            locale: { items_per_page: " на странице" },
+            onChange: (current, pageSize) =>
+              setReportsPage({
+                current: pageSize !== reportsPage.pageSize ? 1 : current,
+                pageSize,
+              }),
+          }}
         />
-      </>
-    ),
-    links: (
-      <>
-        <Space
-          align="center"
-          style={{ marginLeft: "24px", marginBottom: "12px" }}
-          size={12}
+    </Card>
+  );
+
+  const linksCard = (
+    <Card
+      bordered={false}
+      className="criclebox tablespace mb-24"
+      title={cardTitle("Связка OI/KSE", companyLinksData?.length)}
+      extra={
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={onCreateLink}
+          style={{ background: "#57b6c0", borderColor: "#57b6c0" }}
         >
-          <Title level={5}>Связки: {companyLinksData?.length || 0}</Title>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={onCreateLink}
-            style={{ background: "#57b6c0", borderColor: "#57b6c0" }}
-          >
-            Добавить
-          </Button>
-        </Space>
+          Добавить
+        </Button>
+      }
+    >
         <Table
           columns={linksColumns}
           dataSource={(companyLinksData || []).map((item) => ({
@@ -355,7 +352,7 @@ const CompanyView = () => {
               />
             </Form.Item>
             <Form.Item
-              label="ID компании (внешняя KSE)"
+              label="ID эмитента (внешняя KSE)"
               name="kse_company_id"
               rules={[{ required: true, message: "Введите ID" }]}
             >
@@ -363,42 +360,62 @@ const CompanyView = () => {
             </Form.Item>
           </Form>
         </Modal>
-      </>
-    ),
-  };
-  const [activeTab, setActiveTab] = useState("about");
+    </Card>
+  );
   const [editing, setEditing] = useState(false);
-  const onTabChange = (key) => {
-    setActiveTab(key);
-  };
   return (
     <>
       {isSuccess && (
-        <Card
-          bordered={false}
-          className="criclebox mb-24"
-          tabList={tabList}
-          activeTabKey={activeTab}
-          onTabChange={(key) => {
-            onTabChange(key);
-          }}
-          extra={
-            <Button
-              type="primary"
-              icon={<FormOutlined />}
-              style={{
-                background: "#57b6c0",
-                borderColor: "#57b6c0",
-              }}
-              onClick={() => setEditing(true)}
-            >
-              Изменить
-            </Button>
-          }
-          title={<Title level={4}>Информация о компании</Title>}
-        >
-          {contentList[activeTab]}
+        <Card bordered={false} className="criclebox mb-24">
+          <div className="user-head">
+            <CompanyAvatar company={data} size={56} />
+            <div className="user-head-info">
+              <Title level={4} style={{ margin: 0 }}>
+                {data.name}
+              </Title>
+              <Text type="secondary">
+                {[
+                  filled(data.activity),
+                  filled(data.kod),
+                  filled(data.inn) && !/^0+$/.test(data.inn) ? `ИНН ${data.inn}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Вид деятельности не указан"}
+              </Text>
+              <Space size={6} style={{ marginTop: 6 }} wrap>
+                {data.profile_status && <ProfileStatusTag value={data.profile_status} />}
+                <CompanyDisclosureTags company={data} />
+                {data.listing_category && (
+                  <ListingCategoryTag value={data.listing_category} />
+                )}
+              </Space>
+            </div>
+            <Space wrap className="user-head-actions">
+              <Button
+                type="primary"
+                icon={<EditOutlined />}
+                style={{ background: "#57b6c0", borderColor: "#57b6c0" }}
+                onClick={() => setEditing(true)}
+              >
+                Изменить
+              </Button>
+            </Space>
+          </div>
         </Card>
+      )}
+      {isSuccess && (
+        <>
+          <AboutCompany data={data} />
+          <Row gutter={[24, 0]} className="user-cards">
+            <Col xs={24} lg={12}>
+              {usersCard}
+            </Col>
+            <Col xs={24} lg={12}>
+              {reportsCard}
+            </Col>
+          </Row>
+          {linksCard}
+        </>
       )}
       {isSuccess && (
         <CompanyFormDrawer

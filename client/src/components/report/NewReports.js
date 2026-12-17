@@ -414,7 +414,7 @@ function NewReports({ scope = "processing" }) {
         : "Отклонить документ?",
       icon: <ExclamationCircleOutlined />,
       content: isConfirmed
-        ? "Документ уже принят. После отзыва он вернётся компании."
+        ? "Документ уже принят. После отзыва он вернётся эмитенту."
         : "Документ вернётся на доработку.",
       okText: isConfirmed ? "Отозвать" : "Отклонить",
       okButtonProps: { type: "primary", danger: true },
@@ -643,11 +643,11 @@ function NewReports({ scope = "processing" }) {
       <Row gutter={[16, 16]} className="reports-filters">
         {isAdmin && (
           <Col xs={24} sm={12} lg={filterSpan}>
-            <Text className="reports-filter-label">Компания</Text>
+            <Text className="reports-filter-label">Эмитент</Text>
             <Select
               style={{ width: "100%" }}
               showSearch
-              placeholder="Компания"
+              placeholder="Эмитент"
               className={filters.companyId ? "filter-active" : undefined}
   value={filters.companyId ?? null}
               optionFilterProp="label"

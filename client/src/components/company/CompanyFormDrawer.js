@@ -4,11 +4,13 @@ import {
   Button,
   Checkbox,
   Col,
+  DatePicker,
   Divider,
   Drawer,
   Form,
   Input,
   Row,
+  Select,
   Space,
   Spin,
   Typography,
@@ -20,6 +22,13 @@ import {
   useUpdateCompanyMutation,
 } from "../../store/services/company-service";
 import { filled } from "../user/userUi";
+import moment from "moment";
+import {
+  CompanyDisclosureTags,
+  INDUSTRIES,
+  LISTING_CATEGORIES,
+  PROFILE_STATUSES,
+} from "./companyMeta";
 
 const { Text } = Typography;
 
@@ -35,6 +44,12 @@ const FIELDS = [
   "director",
   "position",
   "accounting",
+  "industry",
+  "auditor",
+  "registrar",
+  "market_maker",
+  "profile_status",
+  "listing_category",
 ];
 
 const LEGAL_FORMS = [
@@ -87,6 +102,11 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
         // ИНН из одних нулей — заглушка, показываем пустое поле
         values[field] = field === "inn" && /^0+$/.test(value) ? "" : value;
       });
+      values.profile_status = company.profile_status || undefined;
+      values.listing_category = company.listing_category || undefined;
+      values.listing_date = company.listing_date
+        ? moment(company.listing_date, "YYYY-MM-DD")
+        : null;
       form.setFieldsValue(values);
     }
   }, [open, isAdd, company, form]);
@@ -96,10 +116,13 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
     FIELDS.forEach((field) => {
       payload[field] = String(values[field] ?? "").trim();
     });
+    payload.listing_date = values.listing_date
+      ? values.listing_date.format("YYYY-MM-DD")
+      : null;
     try {
       if (isAdd) {
         const result = await createCompany(payload).unwrap();
-        message.success(`Компания ${payload.name} добавлена`);
+        message.success(`Эмитент ${payload.name} добавлен`);
         onSaved?.(result, { addUser });
       } else {
         await updateCompany({ ...payload, id: companyId }).unwrap();
@@ -113,10 +136,10 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
 
   return (
     <Drawer
-      title={isAdd ? "Новая компания" : "Изменить компанию"}
+      title={isAdd ? "Новый эмитент" : "Изменить эмитента"}
       open={open}
       onClose={onClose}
-      width={Math.min(560, window.innerWidth)}
+      width={Math.min(760, window.innerWidth)}
       destroyOnClose
       footer={
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -146,6 +169,7 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
         <Form
           form={form}
           layout="vertical"
+          className="company-form"
           requiredMark="optional"
           onFinish={onFinish}
         >
@@ -158,7 +182,7 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
             <Input placeholder='ОАО "Ак-Марал"' />
           </Form.Item>
           <Row gutter={12}>
-            <Col xs={24} sm={14}>
+            <Col xs={24} sm={12}>
               <Form.Item name="opforma" label="Организационно-правовая форма">
                 <AutoComplete
                   options={LEGAL_FORMS}
@@ -167,18 +191,18 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
                 />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={10}>
+            <Col xs={24} sm={12}>
               <Form.Item
                 name="kod"
                 label="Код на бирже"
-                tooltip="Код компании в системе торгов, например KSE00000"
+                tooltip="Код эмитента в системе торгов, например KSE00000"
               >
                 <Input placeholder="AKMARAL" />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={12}>
-            <Col xs={24} sm={10}>
+            <Col xs={24} sm={12}>
               <Form.Item
                 name="inn"
                 label="ИНН"
@@ -187,21 +211,89 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
                 <Input placeholder="14 цифр" inputMode="numeric" maxLength={14} />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={14}>
+            <Col xs={24} sm={12}>
               <Form.Item name="activity" label="Вид деятельности">
                 <Input placeholder="Деятельность на рынке ценных бумаг" />
               </Form.Item>
             </Col>
           </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="industry" label="Отрасль">
+                <AutoComplete
+                  options={INDUSTRIES}
+                  filterOption={autoFilter}
+                  placeholder="Выберите или введите"
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="profile_status" label="Статус профиля">
+                <Select
+                  allowClear
+                  placeholder="Не указан"
+                  options={PROFILE_STATUSES.map(({ value, label }) => ({ value, label }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {sectionTitle("Листинг и раскрытие информации")}
+          <Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 12 }}>
+            ЦРИ и листинг определяются автоматически: по принятым отчётам раскрытия
+            информации и листинговым отчётам эмитента.
+          </Text>
+          {!isAdd && company && (
+            <Space size={6} wrap style={{ marginBottom: 16 }}>
+              <CompanyDisclosureTags company={company} empty="Принятых отчётов пока нет" />
+            </Space>
+          )}
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="listing_category" label="Категория листинга">
+                <Select
+                  allowClear
+                  placeholder="Не указана"
+                  options={LISTING_CATEGORIES.map(({ value, label }) => ({ value, label }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="listing_date" label="Дата прохождения листинга">
+                <DatePicker
+                  format="DD.MM.YYYY"
+                  placeholder="дд.мм.гггг"
+                  style={{ width: "100%" }}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {sectionTitle("Участники рынка")}
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="auditor" label="Аудитор">
+                <Input placeholder='ОсОО "Аудит"' />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="registrar" label="Регистратор">
+                <Input placeholder='ОсОО "Реестродержатель"' />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="market_maker" label="Маркет-мейкер">
+            <Input placeholder='ОсОО "Брокер"' />
+          </Form.Item>
 
           {sectionTitle("Контакты")}
           <Row gutter={12}>
-            <Col xs={24} sm={10}>
+            <Col xs={24} sm={12}>
               <Form.Item name="phone_number" label="Телефон">
                 <Input placeholder="+996 312 311 484" inputMode="tel" />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={14}>
+            <Col xs={24} sm={12}>
               <Form.Item
                 name="email"
                 label="Почта"
@@ -217,13 +309,13 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
 
           {sectionTitle("Руководство")}
           <Row gutter={12}>
-            <Col xs={24} sm={14}>
+            <Col xs={24} sm={12}>
               <Form.Item name="director" label="Руководитель">
                 <Input placeholder="Фамилия И.О." />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={10}>
-              <Form.Item name="position" label="Должность">
+            <Col xs={24} sm={12}>
+              <Form.Item name="position" label="Должность руководителя">
                 <AutoComplete
                   options={POSITIONS}
                   filterOption={autoFilter}

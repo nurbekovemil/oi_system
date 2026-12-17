@@ -536,7 +536,7 @@ export async function loginWithEnotoken(deviceId, certId, pin, api, selectedCert
     throw new Error("В сертификате нет ПИН/ИНН пользователя");
   }
   if (!company_inn) {
-    throw new Error("В сертификате нет ИНН компании");
+    throw new Error("В сертификате нет ИНН эмитента");
   }
   const result = await api.loginToken({
     tokenKind: "enotoken",

@@ -32,7 +32,7 @@ const { RangePicker } = DatePicker;
 const CATEGORY_LABELS = {
   auth: "Вход и пароль",
   users: "Пользователи",
-  companies: "Компании",
+  companies: "Эмитенты",
   reports: "Документы",
   eds: "Подпись ЭЦП",
   telegram: "Telegram",
@@ -97,7 +97,7 @@ const EntityLink = ({ log }) => {
   if (log.entityType === "company") {
     return (
       <Link to={`/dashboard/companies/view/${log.entityId}`}>
-        Компания #{log.entityId}
+        Эмитент #{log.entityId}
       </Link>
     );
   }
@@ -127,7 +127,7 @@ const Details = ({ log }) => (
         {log.userName && ` (${log.userName})`}
       </Descriptions.Item>
       <Descriptions.Item label="Роль">{log.roles || "—"}</Descriptions.Item>
-      <Descriptions.Item label="Компания">
+      <Descriptions.Item label="Эмитент">
         {log.companyName || "—"}
       </Descriptions.Item>
       <Descriptions.Item label="IP">{log.ip || "—"}</Descriptions.Item>
@@ -343,7 +343,7 @@ const AuditTable = () => {
           <Input
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="Логин, ФИО, компания, действие, IP"
+            placeholder="Логин, ФИО, эмитент, действие, IP"
             style={{ width: 300 }}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}

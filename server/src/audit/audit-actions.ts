@@ -40,16 +40,16 @@ const RULES: ActionRule[] = [
   // Пользователи
   { method: 'POST', pattern: /^\/users$/, category: 'users', action: 'Создание пользователя', entity: 'user', id: fromResponse },
   { method: 'PUT', pattern: /^\/users\/profile$/, category: 'users', action: 'Изменение своего профиля', entity: 'user', id: fromResponse },
-  { method: 'PUT', pattern: /^\/companies\/profile$/, category: 'companies', action: 'Изменение своей компании из профиля', entity: 'company', id: fromResponse },
+  { method: 'PUT', pattern: /^\/companies\/profile$/, category: 'companies', action: 'Изменение своего эмитента из профиля', entity: 'company', id: fromResponse },
   { method: 'PUT', pattern: /^\/users$/, category: 'users', action: 'Изменение пользователя', entity: 'user', id: fromBody('id') },
   { method: 'POST', pattern: /^\/users\/delete$/, category: 'users', action: 'Удаление пользователя', entity: 'user', id: fromBody('id') },
   { method: 'POST', pattern: /^\/users\/(\d+)\/unlock$/, category: 'users', action: 'Разблокировка пользователя', entity: 'user', id: fromParam() },
   { method: 'POST', pattern: /^\/users\/(\d+)\/reset-password$/, category: 'users', action: 'Сброс пароля пользователя', entity: 'user', id: fromParam() },
 
   // Компании
-  { method: 'POST', pattern: /^\/companies$/, category: 'companies', action: 'Создание компании', entity: 'company', id: fromResponse },
-  { method: 'PUT', pattern: /^\/companies$/, category: 'companies', action: 'Изменение компании', entity: 'company', id: fromBody('id', 'companyId') },
-  { method: 'POST', pattern: /^\/companies\/delete$/, category: 'companies', action: 'Удаление компании', entity: 'company', id: fromBody('companyId', 'id') },
+  { method: 'POST', pattern: /^\/companies$/, category: 'companies', action: 'Создание эмитента', entity: 'company', id: fromResponse },
+  { method: 'PUT', pattern: /^\/companies$/, category: 'companies', action: 'Изменение эмитента', entity: 'company', id: fromBody('id', 'companyId') },
+  { method: 'POST', pattern: /^\/companies\/delete$/, category: 'companies', action: 'Удаление эмитента', entity: 'company', id: fromBody('companyId', 'id') },
   { method: 'POST', pattern: /^\/companies\/(\d+)\/oi-kse$/, category: 'companies', action: 'Добавление связи с сайтом KSE', entity: 'company', id: fromParam() },
   { method: 'PUT', pattern: /^\/companies\/(\d+)\/oi-kse\/\d+$/, category: 'companies', action: 'Изменение связи с сайтом KSE', entity: 'company', id: fromParam() },
   { method: 'DELETE', pattern: /^\/companies\/(\d+)\/oi-kse\/\d+$/, category: 'companies', action: 'Удаление связи с сайтом KSE', entity: 'company', id: fromParam() },
@@ -67,7 +67,7 @@ const RULES: ActionRule[] = [
   { method: 'POST', pattern: /^\/reports\/file\/remove$/, category: 'reports', action: 'Удаление файла из документа', entity: 'report', id: fromBody('reportId') },
   { method: 'PUT', pattern: /^\/reports\/reject$/, category: 'reports', action: 'Отклонение / отзыв документа', entity: 'report', id: fromBody('id') },
   { method: 'POST', pattern: /^\/reports\/send$/, category: 'reports', action: 'Отправка документа на проверку', entity: 'report', id: fromBody('id') },
-  { method: 'PUT', pattern: /^\/reports\/company$/, category: 'reports', action: 'Смена компании документа', entity: 'report', id: fromBody('reportId') },
+  { method: 'PUT', pattern: /^\/reports\/company$/, category: 'reports', action: 'Смена эмитента документа', entity: 'report', id: fromBody('reportId') },
   { method: 'POST', pattern: /^\/reports\/remove$/, category: 'reports', action: 'Удаление документа', entity: 'report', id: fromBody('reportId') },
 
   // Подпись

@@ -158,7 +158,7 @@ const UserFormDrawer = ({ open, mode, userId, companyId, onClose, onSaved }) => 
       title={isAdd ? "Новый пользователь" : `Изменить ${user?.login || ""}`}
       open={open}
       onClose={onClose}
-      width={Math.min(480, window.innerWidth)}
+      width={Math.min(760, window.innerWidth)}
       destroyOnClose
       className="user-drawer"
       footer={
@@ -186,8 +186,8 @@ const UserFormDrawer = ({ open, mode, userId, companyId, onClose, onSaved }) => 
           {sectionTitle("Учётная запись")}
           <Form.Item
             name="companyId"
-            label="Компания"
-            rules={[{ required: true, message: "Выберите компанию" }]}
+            label="Эмитент"
+            rules={[{ required: true, message: "Выберите эмитента" }]}
           >
             <Select
               showSearch

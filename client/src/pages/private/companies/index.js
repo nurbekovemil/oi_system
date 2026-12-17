@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Avatar,
   Button,
   Card,
-  Col,
   Dropdown,
   Form,
   Input,
   Modal,
-  Row,
   Select,
   Space,
   Table,
-  Tag,
   Tooltip,
   Typography,
 } from "antd";
@@ -28,66 +24,40 @@ import {
 } from "@ant-design/icons";
 import {
   useGetCompaniesQuery,
-  useGetCompanyStatsQuery,
   useRemoveCompanyMutation,
 } from "../../../store/services/company-service";
 import { filled } from "../../../components/user/userUi";
 import CompanyFormDrawer from "../../../components/company/CompanyFormDrawer";
+import moment from "moment";
+import {
+  CompanyAvatar,
+  CompanyDisclosureTags,
+  LISTING_CATEGORIES,
+  ListingCategoryTag,
+  PROFILE_STATUSES,
+  ProfileStatusTag,
+} from "../../../components/company/companyMeta";
 
 const { Text } = Typography;
 
 const BRAND = { background: "#57b6c0", borderColor: "#57b6c0" };
 const FILTERS_STORAGE_KEY = "companiesListFilters";
-const FILTER_KEYS = ["search", "link", "users"];
+const FILTER_KEYS = ["search", "users", "listing", "cri", "status"];
 
-const LINK_OPTIONS = [
-  { value: "oi", label: "Раскрытие информации (OI)" },
-  { value: "listing", label: "Листинг" },
-  { value: "none", label: "Без связи с сайтом" },
-];
 const USERS_OPTIONS = [
   { value: "with", label: "С пользователями" },
   { value: "without", label: "Без пользователей" },
 ];
-
-const AVATAR_COLORS = [
-  ["#e8f6f7", "#2f8f9a"],
-  ["#eeedfe", "#3c3489"],
-  ["#faece7", "#712b13"],
-  ["#eaf3de", "#27500a"],
-  ["#fbeaf0", "#72243e"],
-  ["#e6f1fb", "#0c447c"],
-  ["#faeeda", "#633806"],
+const LISTING_OPTIONS = [
+  { value: "listed", label: "В листинге" },
+  { value: "not_listed", label: "Не в листинге" },
+  ...LISTING_CATEGORIES.map(({ value, label }) => ({ value, label })),
 ];
-const LEGAL_FORMS =
-  /^(оао|зао|осоо|ооо|ао|пао|мфк|мкк|мфо|ип|кб|оао\s*мфк|зао\s*мфк)$/i;
-
-// Инициалы компании без организационно-правовой формы и кавычек
-const companyInitials = (name) => {
-  const words = String(name || "")
-    .replace(/["«»“”„']/g, " ")
-    .split(/\s+/)
-    .filter((w) => w && !LEGAL_FORMS.test(w) && /[A-Za-zА-Яа-яЁё0-9]/.test(w));
-  const letters = words.slice(0, 2).map((w) => w[0]).join("");
-  return (letters || "?").toUpperCase();
-};
-
-const CompanyAvatar = ({ company }) => {
-  const hash = [...String(company.name || company.id)].reduce(
-    (acc, ch) => acc + ch.charCodeAt(0),
-    0
-  );
-  const [bg, fg] = AVATAR_COLORS[hash % AVATAR_COLORS.length];
-  return (
-    <Avatar
-      shape="square"
-      size={36}
-      style={{ background: bg, color: fg, fontWeight: 500, borderRadius: 10, flex: "none" }}
-    >
-      {companyInitials(company.name)}
-    </Avatar>
-  );
-};
+const CRI_OPTIONS = [
+  { value: "yes", label: "ЦРИ" },
+  { value: "no", label: "Без ЦРИ" },
+];
+const STATUS_OPTIONS = PROFILE_STATUSES.map(({ value, label }) => ({ value, label }));
 
 const parseId = (value) => {
   if (value == null || value === "") return undefined;
@@ -114,20 +84,7 @@ const writeStoredFilters = (params) => {
   }
 };
 
-const StatCard = ({ title, value, tone, active, onClick }) => (
-  <button
-    type="button"
-    className={`users-stat${active ? " is-active" : ""}`}
-    onClick={onClick}
-  >
-    <span className="users-stat-title">{title}</span>
-    <span className={`users-stat-value${tone ? ` is-${tone}` : ""}`}>
-      {value ?? "—"}
-    </span>
-  </button>
-);
-
-// Список компаний: счётчики, поиск по названию и ИНН, фильтры по связям и пользователям.
+// Список компаний: поиск по названию и ИНН, фильтры по связям и пользователям.
 // drawer — открыть форму сразу (маршруты /dashboard/companies/add и /upd/:cid)
 const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
   const navigate = useNavigate();
@@ -136,8 +93,15 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
   const pageSize = parseId(searchParams.get("limit")) || 10;
   const currentPage = parseId(searchParams.get("page")) || 1;
   const search = searchParams.get("search") || "";
-  const link = searchParams.get("link") || "";
   const users = searchParams.get("users") || "";
+  const listing = searchParams.get("listing") || "";
+  const cri = searchParams.get("cri") || "";
+  const status = searchParams.get("status") || "";
+  const sort = searchParams.get("sort") || "name";
+  const order = searchParams.get("order") === "desc" ? "desc" : "asc";
+  // Состояние стрелки сортировки в заголовке колонки
+  const sortOrderFor = (key) =>
+    sort === key ? (order === "desc" ? "descend" : "ascend") : null;
   const [searchInput, setSearchInput] = useState(search);
   const [drawer, setDrawer] = useState(initialDrawer || null);
 
@@ -184,15 +148,24 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
   }, [searchInput]);
 
   const setFilters = (patch) => updateSearchParams({ ...patch, page: 1 });
+  const setSort = (field, direction) =>
+    updateSearchParams({
+      sort: field && field !== "name" ? field : undefined,
+      order: direction === "desc" ? "desc" : undefined,
+      page: 1,
+    });
   const hasFilters = FILTER_KEYS.some((key) => searchParams.get(key));
 
-  const { data: stats } = useGetCompanyStatsQuery();
   const { data, isFetching } = useGetCompaniesQuery({
     page: currentPage,
     limit: pageSize,
     search: search || undefined,
-    link: link || undefined,
     users: users || undefined,
+    listing: listing || undefined,
+    cri: cri || undefined,
+    status: status || undefined,
+    sort: sort !== "name" ? sort : undefined,
+    order: order === "desc" ? order : undefined,
   });
   const [removeCompany] = useRemoveCompanyMutation();
 
@@ -204,7 +177,7 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
       content: (
         <Space direction="vertical" style={{ width: "100%" }}>
           <Text>
-            Будут удалены все данные компании, её пользователи
+            Будут удалены все данные эмитента, его пользователи
             {Number(company.usersCount) ? ` (${company.usersCount})` : ""} и
             документы{Number(company.reportsCount) ? ` (${company.reportsCount})` : ""}.
             Это нельзя отменить.
@@ -251,8 +224,10 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
 
   const columns = [
     {
-      title: "Компания",
-      key: "company",
+      title: "Эмитент",
+      key: "name",
+      sorter: true,
+      sortOrder: sortOrderFor("name"),
       render: (_, company) => (
         <div className="users-cell">
           <CompanyAvatar company={company} />
@@ -275,6 +250,8 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
       title: "ИНН",
       key: "inn",
       width: 160,
+      sorter: true,
+      sortOrder: sortOrderFor("inn"),
       render: (_, company) =>
         filled(company.inn) && !/^0+$/.test(company.inn) ? (
           <Text style={{ fontVariantNumeric: "tabular-nums" }}>{company.inn}</Text>
@@ -285,7 +262,9 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
     {
       title: "Пользователи",
       key: "usersCount",
-      width: 120,
+      width: 130,
+      sorter: true,
+      sortOrder: sortOrderFor("usersCount"),
       align: "center",
       render: (_, company) =>
         Number(company.usersCount) ? (
@@ -309,30 +288,64 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
     {
       title: "Документы",
       key: "acceptedReportsCount",
-      width: 110,
+      width: 120,
       align: "center",
+      sorter: true,
+      sortOrder: sortOrderFor("acceptedReportsCount"),
       render: (_, company) => Number(company.acceptedReportsCount || 0),
     },
     {
-      title: "На сайте биржи",
-      key: "links",
-      width: 170,
+      title: "Отрасль",
+      key: "industry",
+      width: 180,
+      ellipsis: true,
+      sorter: true,
+      sortOrder: sortOrderFor("industry"),
       render: (_, company) =>
-        company.hasOi || company.hasListing ? (
-          <Space size={4} wrap>
-            {company.hasOi && (
-              <Tooltip title="Связана с разделом раскрытия информации">
-                <Tag color="cyan" style={{ marginRight: 0 }}>OI</Tag>
-              </Tooltip>
-            )}
-            {company.hasListing && (
-              <Tooltip title="Связана с листингом">
-                <Tag color="geekblue" style={{ marginRight: 0 }}>Листинг</Tag>
-              </Tooltip>
+        filled(company.industry) || <Text type="secondary">—</Text>,
+    },
+    {
+      title: "Статус",
+      key: "profile_status",
+      width: 140,
+      sorter: true,
+      sortOrder: sortOrderFor("profile_status"),
+      render: (_, company) =>
+        company.profile_status ? (
+          <ProfileStatusTag value={company.profile_status} />
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "ЦРИ / Листинг",
+      key: "listing_category",
+      width: 170,
+      sorter: true,
+      sortOrder: sortOrderFor("listing_category"),
+      render: (_, company) =>
+        company.is_listed || company.is_cri || company.listing_category ? (
+          <Space size={6} wrap>
+            <CompanyDisclosureTags company={company} />
+            {company.listing_category && (
+              <ListingCategoryTag value={company.listing_category} short />
             )}
           </Space>
         ) : (
-          <Text type="secondary">нет связи</Text>
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "Дата листинга",
+      key: "listing_date",
+      width: 150,
+      sorter: true,
+      sortOrder: sortOrderFor("listing_date"),
+      render: (_, company) =>
+        company.listing_date ? (
+          moment(company.listing_date).format("DD.MM.YYYY")
+        ) : (
+          <Text type="secondary">—</Text>
         ),
     },
     {
@@ -355,58 +368,14 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
 
   return (
     <div className="users-page">
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={12} md={6}>
-          <StatCard
-            title="Всего"
-            value={stats?.total}
-            active={!link && !users}
-            onClick={() => setFilters({ link: undefined, users: undefined })}
-          />
-        </Col>
-        <Col xs={12} md={6}>
-          <StatCard
-            title="Раскрытие информации (OI)"
-            value={stats?.oi}
-            active={link === "oi"}
-            onClick={() => setFilters({ link: "oi", users: undefined })}
-          />
-        </Col>
-        <Col xs={12} md={6}>
-          <StatCard
-            title="В листинге"
-            value={stats?.listing}
-            active={link === "listing"}
-            onClick={() => setFilters({ link: "listing", users: undefined })}
-          />
-        </Col>
-        <Col xs={12} md={6}>
-          <StatCard
-            title="Без пользователей"
-            value={stats?.withoutUsers}
-            tone={stats?.withoutUsers ? "warning" : undefined}
-            active={users === "without"}
-            onClick={() => setFilters({ users: "without", link: undefined })}
-          />
-        </Col>
-      </Row>
-
       <Card
         bordered={false}
         className="criclebox tablespace mb-24"
-        title="Компании"
-        extra={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            style={BRAND}
-            onClick={() => setDrawer({ mode: "add" })}
-          >
-            Добавить
-          </Button>
-        }
       >
         <div className="users-toolbar">
+          <Typography.Title level={5} className="users-toolbar-title">
+            Эмитенты
+          </Typography.Title>
           <Input
             placeholder="Название или ИНН"
             prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
@@ -416,14 +385,6 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
             className="users-search"
           />
           <Select
-            value={link || undefined}
-            placeholder="Связь с сайтом"
-            allowClear
-            options={LINK_OPTIONS}
-            onChange={(value) => setFilters({ link: value })}
-            style={{ width: 230 }}
-          />
-          <Select
             value={users || undefined}
             placeholder="Пользователи"
             allowClear
@@ -431,16 +392,55 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
             onChange={(value) => setFilters({ users: value })}
             style={{ width: 190 }}
           />
+          <Select
+            value={listing || undefined}
+            placeholder="Листинг"
+            allowClear
+            options={LISTING_OPTIONS}
+            onChange={(value) => setFilters({ listing: value })}
+            style={{ width: 200 }}
+          />
+          <Select
+            value={cri || undefined}
+            placeholder="ЦРИ"
+            allowClear
+            options={CRI_OPTIONS}
+            onChange={(value) => setFilters({ cri: value })}
+            style={{ width: 120 }}
+          />
+          <Select
+            value={status || undefined}
+            placeholder="Статус профиля"
+            allowClear
+            options={STATUS_OPTIONS}
+            onChange={(value) => setFilters({ status: value })}
+            style={{ width: 170 }}
+          />
           {hasFilters && (
             <Button
               type="link"
               onClick={() =>
-                setFilters({ search: undefined, link: undefined, users: undefined })
+                setFilters({
+                  search: undefined,
+                  users: undefined,
+                  listing: undefined,
+                  cri: undefined,
+                  status: undefined,
+                })
               }
             >
               Сбросить фильтры
             </Button>
           )}
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            style={BRAND}
+            className="users-toolbar-add"
+            onClick={() => setDrawer({ mode: "add" })}
+          >
+            Добавить
+          </Button>
         </div>
         <Table
           rowKey="id"
@@ -448,14 +448,21 @@ const Companies = ({ drawer: initialDrawer, onDrawerClose }) => {
           columns={columns}
           dataSource={data?.rows || []}
           loading={isFetching}
-          scroll={{ x: 900 }}
+          scroll={{ x: 1350 }}
+          showSorterTooltip={false}
+          onChange={(_, __, sorter, { action }) => {
+            if (action !== "sort") return;
+            // Третий клик по заголовку снимает сортировку — возвращаемся к названию
+            if (!sorter.order) setSort("name", "asc");
+            else setSort(sorter.columnKey, sorter.order === "descend" ? "desc" : "asc");
+          }}
           onRow={(company) => ({
             onClick: () => navigate(`/dashboard/companies/view/${company.id}`),
           })}
           locale={{
             emptyText: hasFilters
               ? "Ничего не нашли. Попробуйте изменить фильтры."
-              : "Компаний пока нет",
+              : "Эмитентов пока нет",
           }}
           pagination={{
             pageSize,

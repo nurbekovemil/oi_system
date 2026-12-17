@@ -178,7 +178,7 @@ export class AuthService {
         rutokenDto.company_inn,
       );
       if (!company) {
-        throw new Error('ИНН компании не найдено');
+        throw new Error('ИНН эмитента не найден');
       }
       const user = await this.UsersService.getUserByCompanyId(
         company.id,
@@ -402,13 +402,13 @@ export class AuthService {
     }
 
     if (!this.isValidInn(companyInn)) {
-      throw new Error('ИНН компании не найден в сертификате');
+      throw new Error('ИНН эмитента не найден в сертификате');
     }
     const company =
       (await this.CompaniesService.getCompanyByInn(companyInn)) ||
       (await this.CompaniesService.getCompanyByInnLoose(companyInn));
     if (!company) {
-      throw new Error('ИНН компании не найдено');
+      throw new Error('ИНН эмитента не найден');
     }
     const user = await this.UsersService.getUserByCompanyId(
       company.id,

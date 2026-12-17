@@ -196,7 +196,7 @@ const UserView = () => {
               <Descriptions.Item label="Фамилия">{orDash(user.lastName)}</Descriptions.Item>
               <Descriptions.Item label="Имя">{orDash(user.firstName)}</Descriptions.Item>
               <Descriptions.Item label="ИНН">{orDash(user.inn)}</Descriptions.Item>
-              <Descriptions.Item label="Компания">
+              <Descriptions.Item label="Эмитент">
                 {company ? (
                   <Link to={`/dashboard/companies/view/${company.id}`}>{company.name}</Link>
                 ) : (

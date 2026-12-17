@@ -127,7 +127,7 @@ function Home() {
 
   const cards = [
     {
-      label: "Компании",
+      label: "Эмитенты",
       value: String(companiesData?.count || 0),
       icon: <BankOutlined />,
       color: "#2d8cf0",

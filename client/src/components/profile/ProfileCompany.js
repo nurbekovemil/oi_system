@@ -32,7 +32,7 @@ const ProfileCompany = ({ user, btnStyle }) => {
     <Card
       bordered={false}
       className="criclebox"
-      title={<Title level={5}>Информация компании</Title>}
+      title={<Title level={5}>Информация эмитента</Title>}
     >
       <Form
         layout="vertical"

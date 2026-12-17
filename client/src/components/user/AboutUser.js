@@ -7,7 +7,7 @@ const AboutUser = ({ dataUser, dataCompany }) => {
     <Row>
       <Col span={24}>
         <Descriptions>
-          <Descriptions.Item label="Названия компании" span={3}>
+          <Descriptions.Item label="Эмитент" span={3}>
             <Link to={`/dashboard/companies/view/${dataCompany.id}`}>
               {dataCompany.name}
             </Link>

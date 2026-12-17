@@ -46,7 +46,7 @@ export class CompaniesController {
       }
       return this.companiesService.updateCompany({ ...updateCompanyDto, id: companyId } as any);
     }
-    return this.companiesService.updateCompany(updateCompanyDto);
+    return this.companiesService.updateCompany(updateCompanyDto, true);
   }
 
   // Своя компания из профиля: id берём из токена, а не из тела запроса
@@ -54,7 +54,7 @@ export class CompaniesController {
   updateOwnCompany(@Request() req, @Body() body) {
     const companyId = req.user?.companyId;
     if (!companyId) {
-      throw new ForbiddenException('Учётная запись не привязана к компании');
+      throw new ForbiddenException('Учётная запись не привязана к эмитенту');
     }
     return this.companiesService.updateCompany({ ...body, id: companyId });
   }

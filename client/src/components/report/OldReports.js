@@ -33,7 +33,7 @@ const columns = [
     key: "type",
   },
   {
-    title: "Компания",
+    title: "Эмитент",
     dataIndex: "report",
     key: "report",
   },

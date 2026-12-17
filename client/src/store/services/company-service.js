@@ -31,11 +31,16 @@ const companyApi = api.injectEndpoints({
       invalidatesTags: ["UpdateCompany", "Company"],
     }),
     getCompanies: builder.query({
-      query: ({ page, limit, search, link, users }) => {
+      query: ({ page, limit, search, link, users, listing, cri, status, sort, order }) => {
         const params = new URLSearchParams({ page, limit });
         if (search) params.set("search", search);
         if (link) params.set("link", link);
         if (users) params.set("users", users);
+        if (listing) params.set("listing", listing);
+        if (cri) params.set("cri", cri);
+        if (status) params.set("status", status);
+        if (sort) params.set("sort", sort);
+        if (order) params.set("order", order);
         return `companies?${params.toString()}`;
       },
       providesTags: ["Company"],

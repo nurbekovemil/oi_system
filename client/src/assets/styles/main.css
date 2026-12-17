@@ -3788,3 +3788,36 @@ section.ant-layout.ant-layout-has-sider.layout-dashboard.layout-profile
     animation: none;
   }
 }
+
+/* Форма компании: заполненные поля слегка подсвечены, чтобы отличать их от пустых.
+   Поля с ошибкой не трогаем — у них своя красная рамка */
+.company-form .ant-form-item:not(.ant-form-item-has-error) .ant-input:not(:placeholder-shown):not(:focus),
+.company-form .ant-form-item:not(.ant-form-item-has-error) .ant-select:not(.ant-select-focused):not(:has(.ant-select-selection-placeholder)) .ant-select-selector,
+.company-form .ant-form-item:not(.ant-form-item-has-error) .ant-picker:not(.ant-picker-focused):has(input:not(:placeholder-shown)) {
+  background-color: #f2fafb;
+  border-color: #9fd3d9;
+}
+
+/* Кнопка «Добавить» в конце строки фильтров списка */
+.users-toolbar-add {
+  margin-left: auto;
+}
+
+/* Кнопки только с иконкой: шаблон задаёт всем .ant-btn padding 0 15px и отступ у svg,
+   из-за чего иконка в кнопке шириной 32px не помещается и пропадает */
+.ant-btn.ant-btn-icon-only {
+  width: 40px;
+  padding: 0;
+}
+.ant-btn.ant-btn-icon-only.ant-btn-sm {
+  width: 34px;
+}
+.ant-btn.ant-btn-icon-only svg {
+  margin-right: 0;
+}
+
+/* Заголовок раздела в начале строки фильтров */
+.users-toolbar-title.ant-typography {
+  margin: 0 8px 0 0;
+  white-space: nowrap;
+}

@@ -54,7 +54,30 @@ export class Company extends Model<Company, CompanyCreateAttrs> {
   opforma: string;
 
   @Column({ type: DataType.STRING })
-  position: string;
+  position: string; // должность руководителя
+
+  @Column({ type: DataType.STRING })
+  industry: string; // отрасль
+
+  @Column({ type: DataType.STRING })
+  auditor: string;
+
+  @Column({ type: DataType.STRING })
+  registrar: string;
+
+  @Column({ type: DataType.STRING })
+  market_maker: string;
+
+  // Статус профиля: active | inactive | suspended | liquidated
+  @Column({ type: DataType.STRING })
+  profile_status: string;
+
+  // Категория листинга: A | B | C | temp_delisting | delisted
+  @Column({ type: DataType.STRING })
+  listing_category: string;
+
+  @Column({ type: DataType.DATEONLY })
+  listing_date: string; // дата прохождения листинга
 
   @HasMany(() => User)
   users: User[];

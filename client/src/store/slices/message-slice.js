@@ -142,13 +142,13 @@ const messageSlice = createSlice({
       }
     );
     builder.addMatcher(companyApi.endpoints.updateOwnCompany.matchFulfilled, () => {
-      showMessage("Данные компании сохранены", "success");
+      showMessage("Данные эмитента сохранены", "success");
     });
     builder.addMatcher(
       companyApi.endpoints.updateOwnCompany.matchRejected,
       (state, { payload }) => {
         showMessage(
-          extractErrorMessage(payload, "Не удалось сохранить данные компании"),
+          extractErrorMessage(payload, "Не удалось сохранить данные эмитента"),
           "error"
         );
       }

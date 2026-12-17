@@ -195,7 +195,7 @@ export class ReportsService {
       throw new HttpException('Документ не найден', HttpStatus.NOT_FOUND);
     }
     if (!(await this.companyRepository.findByPk(companyId))) {
-      throw new HttpException('Компания не найдена', HttpStatus.BAD_REQUEST);
+      throw new HttpException('Эмитент не найден', HttpStatus.BAD_REQUEST);
     }
     report.companyId = companyId;
     await report.save();

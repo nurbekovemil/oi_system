@@ -8,7 +8,6 @@ import {
   Input,
   Row,
   Select,
-  Space,
   Table,
   Typography,
 } from "antd";
@@ -189,7 +188,7 @@ function Users({ drawer: initialDrawer, onDrawerClose }) {
       ),
     },
     {
-      title: "Компания",
+      title: "Эмитент",
       key: "company",
       render: (_, user) =>
         user.company ? (
@@ -277,21 +276,13 @@ function Users({ drawer: initialDrawer, onDrawerClose }) {
       <Card
         bordered={false}
         className="criclebox tablespace mb-24"
-        title="Пользователи"
-        extra={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            style={BRAND}
-            onClick={() => setDrawer({ mode: "add" })}
-          >
-            Добавить
-          </Button>
-        }
       >
         <div className="users-toolbar">
+          <Typography.Title level={5} className="users-toolbar-title">
+            Пользователи
+          </Typography.Title>
           <Input
-            placeholder="Логин, ФИО, ИНН или компания"
+            placeholder="Логин, ФИО, ИНН или эмитент"
             prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -324,6 +315,15 @@ function Users({ drawer: initialDrawer, onDrawerClose }) {
               Сбросить фильтры
             </Button>
           )}
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            style={BRAND}
+            className="users-toolbar-add"
+            onClick={() => setDrawer({ mode: "add" })}
+          >
+            Добавить
+          </Button>
         </div>
         <Table
           rowKey="id"

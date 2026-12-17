@@ -67,7 +67,7 @@ const guides = [
     ],
   },
   {
-    label: "Обновить данные компании",
+    label: "Обновить данные эмитента",
     content: {
       url: `${process.env.REACT_APP_SERVER_HOST}/reports/static/user_guides/update_profile.mp4`,
     },
@@ -77,7 +77,7 @@ const guides = [
       },
       {
         value:
-          "2. В колонке Информация компании можете поменять данные компании",
+          "2. В колонке Информация эмитента можете поменять данные эмитента",
       },
       {
         value:

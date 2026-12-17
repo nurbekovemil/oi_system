@@ -502,7 +502,7 @@ const ReportForm = () => {
                 <Col span={24} className="px-2">
                   <Form.Item
                     name=""
-                    label="Выберите компанию"
+                    label="Выберите эмитента"
                     rules={[
                       {
                         required: true,
