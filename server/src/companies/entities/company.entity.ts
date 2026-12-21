@@ -72,7 +72,7 @@ export class Company extends Model<Company, CompanyCreateAttrs> {
   @Column({ type: DataType.STRING })
   profile_status: string;
 
-  // Категория листинга: A | B | C | temp_delisting | delisted
+  // Категория листинга: A | B | C | temp_delisting | delisted | excluded (убрать из листинга)
   @Column({ type: DataType.STRING })
   listing_category: string;
 

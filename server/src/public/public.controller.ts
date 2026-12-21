@@ -9,7 +9,7 @@ export class PublicController {
   // GET /public/companies?page=1&limit=20&search=банк
   //   &listing=true|false   — есть принятые листинговые отчёты
   //   &cri=true|false       — есть принятые отчёты раскрытия информации (ЦРИ)
-  //   &category=A|B|C|temp_delisting|delisted
+  //   &category=A|B|C|temp_delisting|delisted|excluded
   //   &sort=name|listing|cri|category|listing_date|reports_count|last_report
   //   &order=asc|desc       — по умолчанию: name, category — asc; остальные — desc
   //   &all=true             — все записи без пагинации (page и limit игнорируются)

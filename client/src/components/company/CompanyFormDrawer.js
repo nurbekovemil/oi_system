@@ -241,7 +241,8 @@ const CompanyFormDrawer = ({ open, mode, companyId, onClose, onSaved }) => {
           {sectionTitle("Листинг и раскрытие информации")}
           <Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 12 }}>
             ЦРИ и листинг определяются автоматически: по принятым отчётам раскрытия
-            информации и листинговым отчётам эмитента.
+            информации и листинговым отчётам эмитента. Эмитент с любой категорией тоже
+            в листинге, а с категорией «Убрать из листинга» — нет.
           </Text>
           {!isAdd && company && (
             <Space size={6} wrap style={{ marginBottom: 16 }}>

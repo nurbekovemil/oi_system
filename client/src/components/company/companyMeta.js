@@ -16,6 +16,8 @@ export const LISTING_CATEGORIES = [
   { value: "C", label: "Категория C", short: "C", color: "geekblue" },
   { value: "temp_delisting", label: "Временный делистинг", short: "Врем. делистинг", color: "orange" },
   { value: "delisted", label: "Делистинг", short: "Делистинг", color: "red" },
+  // Эмитент с этой категорией не считается в листинге, даже с листинговыми отчётами
+  { value: "excluded", label: "Убрать из листинга", short: "Убран из листинга", color: "default" },
 ];
 
 export const INDUSTRIES = [
