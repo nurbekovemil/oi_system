@@ -12,6 +12,7 @@ export class PublicController {
   //   &category=A|B|C|temp_delisting|delisted
   //   &sort=name|listing|cri|category|listing_date|reports_count|last_report
   //   &order=asc|desc       — по умолчанию: name, category — asc; остальные — desc
+  //   &all=true             — все записи без пагинации (page и limit игнорируются)
   @Get('companies')
   getCompanies(@Query() query: CompaniesQuery) {
     return this.publicService.getCompanies(query);

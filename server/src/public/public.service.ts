@@ -128,6 +128,7 @@ export interface CompaniesQuery {
   category?: string;
   sort?: string;
   order?: string;
+  all?: string;
 }
 
 function paging(query: { page?: string; limit?: string }) {
@@ -159,6 +160,8 @@ export class PublicService {
 
   async getCompanies(query: CompaniesQuery) {
     const { page, limit, offset } = paging(query);
+    // all=true — весь список одним ответом, page и limit не учитываются
+    const all = toBool(query.all, 'all') === true;
     const search = String(query.search ?? '').trim();
     const listing = toBool(query.listing, 'listing');
     const cri = toBool(query.cri, 'cri');
@@ -197,9 +200,9 @@ export class PublicService {
         [Sequelize.literal(LAST_ACCEPTED_SQL), 'lastReportDate'],
       ],
       order: orderBy,
-      limit,
-      offset,
+      ...(all ? {} : { limit, offset }),
     });
+    if (all) return { page: 1, limit: count, total: count, items: rows };
     return { page, limit, total: count, items: rows };
   }
 
