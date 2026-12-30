@@ -10,6 +10,7 @@ import { ReportTypes } from 'src/reports/entities/report-types.entity';
 import { Report } from 'src/reports/entities/report.entity';
 import { RoleAllowedReports } from 'src/roles/entities/role-allowed-reports.entity';
 import { User } from 'src/users/entities/user.entity';
+import { isFileReportLiteral } from 'src/reports/utils/file-report';
 
 @Injectable()
 export class SearchService {
@@ -107,6 +108,7 @@ export class SearchService {
       attributes: {
         exclude: ['content', 'createdAt'],
         include: [
+          [isFileReportLiteral(), 'is_file'],
           [
             sequelize.fn('TO_CHAR', sequelize.col('send_date'), 'DD-MM-YYYY'),
             'send_date',
@@ -124,7 +126,7 @@ export class SearchService {
       where: isAdmin
         ? {
             statusId: report_status,
-            typeId: report_types,
+            [Op.or]: [{ typeId: report_types }, isFileReportLiteral()],
           }
         : { userId },
       order: [['updatedAt', 'DESC']],

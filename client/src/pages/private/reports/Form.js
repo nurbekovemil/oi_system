@@ -45,6 +45,8 @@ import {
 
 import ListingModalForm from "../../../components/report/ListingModalForm";
 import ViewField from "../../../components/report/ViewField";
+import FileReportView from "../../../components/report/FileReportView";
+import { FILE_REPORT_PATH, isFileReport } from "../../../utils/fileReport";
 import kseMark from "../../../assets/images/oi_logo.png";
 import {
   formatDisplayDate,
@@ -95,6 +97,14 @@ const ReportForm = () => {
   const [getReportByGroupType, { data: reportGroupData, isSuccess: isSuccessReportGroupData }] = useLazyGetReportByGroupTypeQuery();
 
   const { data: dataReportById, isSuccess: isSuccessGetReportById } = useGetReportByIdQuery(reportId);
+
+  // Приложение 2-1, загруженное файлом: таблиц нет, меняется в своей форме
+  const isFile = isFileReport(dataReportById?.content);
+  useEffect(() => {
+    if (isFile && formType !== "view") {
+      navigate(`${FILE_REPORT_PATH}/${reportId}`, { replace: true });
+    }
+  }, [isFile, formType, reportId]);
 
   const { cert: edsData, typeId: edsType } = dataReportById?.eds.length > 0 && dataReportById?.eds[0];
 
@@ -429,7 +439,7 @@ const ReportForm = () => {
   // На экране длинный отчёт делится на листы A4
   useSheetPagination(
     printContentRef,
-    formType === "view" && isSuccessGetReportById && template.length > 0,
+    formType === "view" && !isFile && isSuccessGetReportById && template.length > 0,
     [template, dataReportById]
   );
 
@@ -488,6 +498,8 @@ const ReportForm = () => {
             </div>
           </header>
         )}
+        {isFile && <FileReportView content={dataReportById.content} />}
+        {!isFile && (
         <Form.Provider>
           <Form
             layout="vertical"
@@ -1140,6 +1152,7 @@ const ReportForm = () => {
             </Row>
           </Form>
         </Form.Provider>
+        )}
       </div>
     </Card>
   );

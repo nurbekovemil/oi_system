@@ -4,6 +4,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { OiKse } from './entities/oi_kse.entity';
 import { Report } from 'src/reports/entities/report.entity';
 import sequelize from 'sequelize';
+import { fileReportUrl } from 'src/reports/utils/file-report';
 import {
   collectTemplateDefaults,
   hasFilledValues,
@@ -177,7 +178,10 @@ export class OiKseService {
               group: type.groupId,
             };
           } else {
-            const url = `${client_host}/report/${typeId}/${type.tempId}/${id}`;
+            // Приложение 2-1, загруженное файлом: ссылка сразу на файл
+            const url =
+              fileReportUrl({ content }) ??
+              `${client_host}/report/${typeId}/${type.tempId}/${id}`;
             const { period, year } = content;
             return {
               content: { label: `${company.name} : ${type.title}`, url },

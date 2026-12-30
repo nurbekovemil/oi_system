@@ -5,6 +5,7 @@ import {
   Body,
   Patch,
   Param,
+  ParseIntPipe,
   Delete,
   Put,
   UseGuards,
@@ -51,6 +52,36 @@ export class ReportsController {
     @UploadedFile() file,
   ) {
     return this.reportsService.updateReport(req.user, updateReportDto, file);
+  }
+
+  // «Приложение 2-1 (Файл)»: готовый PDF/Word, только для сотрудников биржи
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
+  @Post('/file-report')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: UPLOAD_HARD_LIMIT_BYTES, files: 1 },
+    }),
+  )
+  createFileReport(@Request() req, @Body() body, @UploadedFile() file) {
+    return this.reportsService.saveFileReport(req.user, body, file);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
+  @Put('/file-report/:id')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: UPLOAD_HARD_LIMIT_BYTES, files: 1 },
+    }),
+  )
+  updateFileReport(
+    @Request() req,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body,
+    @UploadedFile() file,
+  ) {
+    return this.reportsService.saveFileReport(req.user, body, file, id);
   }
 
   @UseGuards(JwtAuthGuard)

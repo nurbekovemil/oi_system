@@ -27,6 +27,7 @@ import "./assets/styles/theme.css";
 import Reports from "./pages/private/reports/index";
 import ReportForm from "./pages/private/reports/Form";
 import ReportTypes from "./pages/private/reports/Types";
+import FileReportForm from "./pages/private/reports/FileForm";
 
 import Users from "./pages/private/users/index";
 import UserForm from "./pages/private/users/Form";
@@ -96,6 +97,14 @@ function App() {
             />
             <Route path="/dashboard/reports" element={<Reports />} />
             <Route path="/dashboard/reports/types" element={<ReportTypes />} />
+            <Route
+              path="/dashboard/reports/file"
+              element={<FileReportForm key="add" />}
+            />
+            <Route
+              path="/dashboard/reports/file/:reportId"
+              element={<FileReportForm key="upd" />}
+            />
             <Route
               path="/dashboard/reports/:formType/:reportType/:tempId/:reportId"
               element={<ReportForm />}

@@ -40,6 +40,7 @@ import {
 import { useGetCompaniesForOptionQuery } from "../../store/services/company-service";
 import { StatusTag } from "./StatusTag";
 import { formatReportPeriod } from "../../utils/formatDisplayValue";
+import { FILE_REPORT_PATH, getAvailableActions } from "../../utils/fileReport";
 import moment from "moment";
 import { useEffect, useMemo } from "react";
 import EdsCert from "../eds/EdsCert";
@@ -258,11 +259,7 @@ const PRIMARY_ACTION_ORDER = ["confirm", "send", "sign", "receipt", "upd"];
 const DANGER_ACTIONS = ["remove", "back"];
 
 const getReportActions = (report, roleTitle) => {
-  const available = items.filter(
-    (action) =>
-      action.status.includes(report.status.id) &&
-      action.roles.includes(roleTitle)
-  );
+  const available = getAvailableActions(items, report, roleTitle);
   const primaryKey = PRIMARY_ACTION_ORDER.find((key) =>
     available.some((action) => action.key === key)
   );
@@ -405,7 +402,7 @@ function NewReports({ scope = "processing" }) {
     });
   };
 
-  const backReport = (reportId, statusId) => {
+  const backReport = (reportId, statusId, isFile) => {
     const isConfirmed = statusId === 4;
     confirm({
       width: 500,
@@ -414,7 +411,9 @@ function NewReports({ scope = "processing" }) {
         : "Отклонить документ?",
       icon: <ExclamationCircleOutlined />,
       content: isConfirmed
-        ? "Документ уже принят. После отзыва он вернётся эмитенту."
+        ? isFile
+          ? "Документ будет снят с публикации и вернётся на обработку."
+          : "Документ уже принят. После отзыва он вернётся эмитенту."
         : "Документ вернётся на доработку.",
       okText: isConfirmed ? "Отозвать" : "Отклонить",
       okButtonProps: { type: "primary", danger: true },
@@ -425,9 +424,18 @@ function NewReports({ scope = "processing" }) {
     });
   };
 
-  const onAction = (key, id, reportType, tempId, receiptId, statusId) => {
+  const onAction = (
+    key,
+    id,
+    reportType,
+    tempId,
+    receiptId,
+    statusId,
+    isFile
+  ) => {
     if (key === "upd") {
-      updateReport(id, reportType, tempId);
+      if (isFile) navigate(`${FILE_REPORT_PATH}/${id}`);
+      else updateReport(id, reportType, tempId);
     }
     if (key === "sign") {
       signReport(id);
@@ -445,7 +453,7 @@ function NewReports({ scope = "processing" }) {
       navigate(`/dashboard/receipt/${receiptId}`);
     }
     if (key === "back") {
-      backReport(id, statusId);
+      backReport(id, statusId, isFile);
     }
   };
   // Одна строка таблицы — используется и в общем списке, и в очереди на проверку
@@ -554,7 +562,8 @@ function NewReports({ scope = "processing" }) {
             report.type.id,
             report.type.tempId,
             report?.receipt?.id,
-            report.status.id
+            report.status.id,
+            report.is_file
           );
         const isBrand = primary && ["confirm", "send"].includes(primary.key);
         return (

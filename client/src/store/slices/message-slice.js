@@ -74,6 +74,18 @@ const messageSlice = createSlice({
     builder.addMatcher(reportApi.endpoints.createReport.matchFulfilled, () =>
       showMessage("Документ успешно создан", "success")
     );
+    builder.addMatcher(
+      reportApi.endpoints.saveFileReport.matchFulfilled,
+      () => showMessage("Документ сохранен", "success")
+    );
+    builder.addMatcher(
+      reportApi.endpoints.saveFileReport.matchRejected,
+      (state, { payload }) =>
+        showMessage(
+          extractErrorMessage(payload, "Не удалось сохранить документ"),
+          "error"
+        )
+    );
     builder.addMatcher(reportApi.endpoints.removeReport.matchFulfilled, () =>
       showMessage("Документ успешно удален", "success")
     );

@@ -34,6 +34,7 @@ import {
   useSendReportMutation,
 } from "../../store/services/report-service";
 import { StatusTag } from "../report/StatusTag";
+import { FILE_REPORT_PATH, getAvailableActions } from "../../utils/fileReport";
 import moment from "moment";
 import { Fragment, useState } from "react";
 import EdsCert from "../eds/EdsCert";
@@ -229,9 +230,10 @@ function SearchList() {
     rejectReport({ id: reportId });
   };
 
-  const onReportAction = (key, id, reportType, tempId, receiptId) => {
+  const onReportAction = (key, id, reportType, tempId, receiptId, isFile) => {
     if (key === "upd") {
-      updateReport(id, reportType, tempId);
+      if (isFile) navigate(`${FILE_REPORT_PATH}/${id}`);
+      else updateReport(id, reportType, tempId);
     }
     if (key === "sign") {
       signReport(id);
@@ -361,34 +363,34 @@ function SearchList() {
         ),
       action: (
         <Space>
-          {itemsReports.map((action) => (
-            <Fragment key={action.key}>
-              {action.status.includes(report.status.id) &&
-                action.roles.includes(user.roles[0].title) && (
-                  <Tooltip title={action.description}>
-                    <Button
-                      type="primary"
-                      icon={action.icon}
-                      style={{
-                        background: action.color,
-                        borderColor: action.color,
-                        width: "120px",
-                      }}
-                      onClick={() =>
-                        onReportAction(
-                          action.key,
-                          report.id,
-                          report.type.id,
-                          report.type.tempId,
-                          report?.receipt?.id
-                        )
-                      }
-                    >
-                      {action.label}
-                    </Button>
-                  </Tooltip>
-                )}
-            </Fragment>
+          {getAvailableActions(
+            itemsReports,
+            report,
+            user.roles[0].title
+          ).map((action) => (
+            <Tooltip key={action.key} title={action.description}>
+              <Button
+                type="primary"
+                icon={action.icon}
+                style={{
+                  background: action.color,
+                  borderColor: action.color,
+                  width: "120px",
+                }}
+                onClick={() =>
+                  onReportAction(
+                    action.key,
+                    report.id,
+                    report.type.id,
+                    report.type.tempId,
+                    report?.receipt?.id,
+                    report.is_file
+                  )
+                }
+              >
+                {action.label}
+              </Button>
+            </Tooltip>
           ))}
         </Space>
       ),

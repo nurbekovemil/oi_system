@@ -5,6 +5,7 @@ import { Company } from 'src/companies/entities/company.entity';
 import { Report } from 'src/reports/entities/report.entity';
 import { ReportTypes } from 'src/reports/entities/report-types.entity';
 import { ReportGroups } from 'src/reports/entities/report-groups.entity';
+import { fileReportUrlLiteral } from 'src/reports/utils/file-report';
 
 import {
   ACCEPTED_STATUS_ID,
@@ -46,6 +47,15 @@ const COMPANY_PUBLIC_ATTRS = [
 const DISCLOSURE_ATTRS: [any, string][] = [
   [Sequelize.literal(IS_LISTED_SQL), 'is_listed'],
   [Sequelize.literal(IS_CRI_SQL), 'is_cri'],
+];
+
+// file_url — ссылка на файл Приложения 2-1, загруженного файлом; у остальных null
+const REPORT_PUBLIC_ATTRS: any[] = [
+  'id',
+  'typeId',
+  'companyId',
+  'confirm_date',
+  [fileReportUrlLiteral(), 'file_url'],
 ];
 
 const ACCEPTED_COUNT_SQL = `(SELECT COUNT(*) FROM reports WHERE reports."companyId" = "Company"."id" AND reports."statusId" = ${ACCEPTED_STATUS_ID})::int`;
@@ -245,7 +255,7 @@ export class PublicService {
 
     const { count, rows } = await this.reportRepository.findAndCountAll({
       where,
-      attributes: ['id', 'typeId', 'companyId', 'confirm_date'],
+      attributes: [...REPORT_PUBLIC_ATTRS],
       include: this.reportIncludes(groupId),
       order: [
         ['confirm_date', 'DESC'],
@@ -266,7 +276,7 @@ export class PublicService {
     if (companyId) where.companyId = companyId;
     return this.reportRepository.findAll({
       where,
-      attributes: ['id', 'typeId', 'companyId', 'confirm_date'],
+      attributes: [...REPORT_PUBLIC_ATTRS],
       include: this.reportIncludes(groupId),
       order: [
         ['confirm_date', 'DESC'],
@@ -279,7 +289,7 @@ export class PublicService {
   async getReport(id: number) {
     const report = await this.reportRepository.findOne({
       where: { id, statusId: ACCEPTED_STATUS_ID },
-      attributes: ['id', 'typeId', 'companyId', 'confirm_date', 'content'],
+      attributes: [...REPORT_PUBLIC_ATTRS, 'content'],
       include: this.reportIncludes(),
     });
     if (!report) {

@@ -25,6 +25,8 @@ import {
 } from "../../../store/services/report-service";
 import kseMark from "../../../assets/images/oi_logo.png";
 import ViewField from "../../../components/report/ViewField";
+import FileReportView from "../../../components/report/FileReportView";
+import { isFileReport } from "../../../utils/fileReport";
 import { formatFileLabel } from "../../../utils/formatDisplayValue";
 import { useSheetPagination } from "../../../hooks/useSheetPagination";
 import { useReactToPrint } from "react-to-print";
@@ -61,6 +63,9 @@ const ReportPublicView = () => {
 
   const { data: dataReportById, isSuccess: isSuccessGetReportById } =
     useGetReportByIdQuery(reportId);
+
+  // Приложение 2-1, загруженное файлом: вместо таблиц — файл
+  const isFile = isFileReport(dataReportById?.content);
 
   const { data: dataReportType, isSuccess: isSuccessGetReportType } =
     useGetReportTypeByIdQuery(reportType);
@@ -129,7 +134,7 @@ const ReportPublicView = () => {
   // На экране длинный отчёт делится на листы A4
   useSheetPagination(
     printContentRef,
-    isSuccessGetReportById && template.length > 0,
+    !isFile && isSuccessGetReportById && template.length > 0,
     [template, dataReportById]
   );
 
@@ -193,6 +198,8 @@ const ReportPublicView = () => {
                 <div className="rv-company">{dataReportById?.company?.name}</div>
               </div>
             </header>
+            {isFile && <FileReportView content={dataReportById.content} />}
+            {!isFile && (
             <Form.Provider>
               <Form
                 layout="vertical"
@@ -388,6 +395,7 @@ const ReportPublicView = () => {
                 </Row>
               </Form>
             </Form.Provider>
+            )}
           </div>
         </Card>
         {CopyrightText}

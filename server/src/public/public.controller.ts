@@ -24,6 +24,7 @@ export class PublicController {
     return this.publicService.getCompany(id);
   }
 
+  // file_url в отчётах — ссылка на файл Приложения 2-1 (Файл), у остальных null
   // GET /public/reports?page=1&limit=20&companyId=&typeId=&groupId=&dateFrom=2026-01-01&dateTo=2026-12-31
   @Get('reports')
   getReports(@Query() query: ReportsQuery) {

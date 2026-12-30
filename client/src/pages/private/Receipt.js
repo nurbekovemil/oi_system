@@ -22,6 +22,7 @@ import logo from "../../assets/images/kse_img.png";
 import { useGetReceiptByIdQuery } from "../../store/services/receipt-service";
 import { useReactToPrint } from "react-to-print";
 import { useCustomDateFormat } from "../../hooks/useCustomDate";
+import { isFileReport } from "../../utils/fileReport";
 const { Title, Text } = Typography;
 
 const Receipt = () => {
@@ -33,11 +34,16 @@ const Receipt = () => {
     content: () => printContentRef.current,
   });
   const [periodDate, setPeriodDate] = useCustomDateFormat()
-  const { data, isLoading, isSuccess } = useGetReceiptByIdQuery(receiptId);
+  const { data, isLoading, isSuccess } = useGetReceiptByIdQuery(receiptId, {
+    // дату публикации могли изменить после прошлого просмотра
+    refetchOnMountOrArgChange: true,
+  });
+  // У отчёта, загруженного файлом, дату публикации выбирает сотрудник биржи
+  const isFile = isFileReport(data?.report?.content);
   const reportPeriod = () => {
     const { report, receipt} = data
     setCompanyTitle(report?.company?.name)
-    setPeriodDate(receipt?.createdAt)
+    setPeriodDate(isFile ? report.content.publication_date : receipt?.createdAt)
 
     // Листинговый отчет
     if(report?.type?.groupId == 1 && report?.type?.tempId == 2){
@@ -66,7 +72,7 @@ const Receipt = () => {
     if(data && isSuccess){
       reportPeriod()
     }
-  },[isSuccess])
+  },[data, isSuccess])
 
   return (
     <Row gutter={16}>
@@ -114,7 +120,7 @@ const Receipt = () => {
                     Основание документа : { periodTitle }
                   </div>
                   <div style={{ fontSize: "14pt" }}>
-                    Дата размещения : {periodDate()}
+                    {isFile ? "Дата публикации" : "Дата размещения"} : {periodDate()}
                   </div>
                 </div>
               </Col>

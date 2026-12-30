@@ -64,6 +64,8 @@ const RULES: ActionRule[] = [
     entity: 'report',
     id: fromBody('reportId'),
   },
+  { method: 'POST', pattern: /^\/reports\/file-report$/, category: 'reports', action: 'Загрузка Приложения 2-1 (Файл)', entity: 'report', id: fromResponse },
+  { method: 'PUT', pattern: /^\/reports\/file-report\/(\d+)$/, category: 'reports', action: 'Изменение Приложения 2-1 (Файл)', entity: 'report', id: fromParam() },
   { method: 'POST', pattern: /^\/reports\/file\/remove$/, category: 'reports', action: 'Удаление файла из документа', entity: 'report', id: fromBody('reportId') },
   { method: 'PUT', pattern: /^\/reports\/reject$/, category: 'reports', action: 'Отклонение / отзыв документа', entity: 'report', id: fromBody('id') },
   { method: 'POST', pattern: /^\/reports\/send$/, category: 'reports', action: 'Отправка документа на проверку', entity: 'report', id: fromBody('id') },

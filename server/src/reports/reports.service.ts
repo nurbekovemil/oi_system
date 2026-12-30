@@ -25,6 +25,16 @@ import { RoleAllowedReports } from 'src/roles/entities/role-allowed-reports.enti
 
 import { isAdmin, isStaff } from 'src/auth/access';
 import { isStoredFileName } from 'src/files/files.service';
+import {
+  assertFileReportExtension,
+  FILE_REPORT_FIELDS,
+  FILE_REPORT_LABEL,
+  FILE_REPORT_TYPE_ID,
+  isFileReport,
+  isFileReportLiteral,
+  parseFileReportFields,
+  publicationDateOf,
+} from './utils/file-report';
 
 // Статусы документа (таблица report_status)
 export const REPORT_STATUS = {
@@ -189,6 +199,80 @@ export class ReportsService {
     return report.id;
   }
 
+  // «Приложение 2-1 (Файл)»: создание (без reportId) или изменение.
+  // Документ сразу «отправлен», публикуется после подписи сотрудника биржи.
+  // Доступ только ADMIN и MODERATOR — проверяется на маршруте.
+  async saveFileReport(user, body, file, reportId?: number) {
+    const existing = reportId
+      ? await this.getReportForUser(user, reportId)
+      : null;
+    if (existing && !isFileReport(existing)) {
+      throw new HttpException(
+        'Это не файловый отчёт',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const { companyId, fields } = parseFileReportFields(body);
+    if (!(await this.companyRepository.findByPk(companyId))) {
+      throw new HttpException('Эмитент не найден', HttpStatus.BAD_REQUEST);
+    }
+    if (!file && !existing) {
+      throw new HttpException('Прикрепите файл', HttpStatus.BAD_REQUEST);
+    }
+
+    let report_file = (existing?.content as any)?.report_file;
+    const oldFiles = file ? [...this.attachedFiles(existing?.content).keys()] : [];
+    if (file) {
+      assertFileReportExtension(file);
+      const { name, mimetype } = await this.filesService.createFile(file);
+      report_file = [
+        { name, label: FILE_REPORT_LABEL, url: this.fileUrl(name), mimetype },
+      ];
+    }
+    const content = { ...fields, report_file };
+
+    let id: number;
+    try {
+      if (existing) {
+        existing.companyId = companyId;
+        existing.content = content;
+        if (Number(existing.statusId) === REPORT_STATUS.ACCEPTED) {
+          existing.confirm_date = publicationDateOf(existing);
+        }
+        await existing.save();
+        id = existing.id;
+      } else {
+        const report = await this.reportRepository.create({
+          typeId: FILE_REPORT_TYPE_ID,
+          userId: user.userId,
+          companyId,
+          statusId: REPORT_STATUS.SENT,
+          send_date: new Date(),
+          content,
+        } as any);
+        id = report.id;
+      }
+    } catch (error) {
+      // Запись не удалась — новый файл никому не принадлежит
+      if (file) await this.filesService.removeFile({ name: report_file[0].name });
+      throw error;
+    }
+    for (const name of oldFiles) {
+      await this.filesService.removeFile({ name });
+    }
+    return { id };
+  }
+
+  // Файловый отчёт меняется только через saveFileReport
+  private assertNotFileReport(report: Report) {
+    if (isFileReport(report)) {
+      throw new HttpException(
+        'Файловый отчёт изменяется через форму «Приложение 2-1 (Файл)»',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   async updateReportCompanyId({ reportId, companyId }) {
     const report = await this.reportRepository.findByPk(reportId);
     if (!report) {
@@ -244,7 +328,13 @@ export class ReportsService {
     // Права проверяем до записи файла на диск
     const existing = await this.getReportForUser(user, reportId);
     this.assertEditable(user, existing);
+    this.assertNotFileReport(existing);
     const content = this.parseContent(updateReportDto?.content);
+    if (
+      FILE_REPORT_FIELDS.some((key) => key in content || content.field === key)
+    ) {
+      throw new HttpException('Недопустимое поле документа', HttpStatus.BAD_REQUEST);
+    }
 
     // Файл сохраняем до транзакции, чтобы не держать блокировку строки во время записи на диск
     let patch;
@@ -340,6 +430,7 @@ export class ReportsService {
   async removeReportFile(user, { reportId, name }: { reportId: number; name: string }) {
     const report = await this.getReportForUser(user, reportId);
     this.assertEditable(user, report);
+    this.assertNotFileReport(report);
     if (!isStoredFileName(name) || !this.attachedFiles(report.content).has(name)) {
       throw new HttpException('Файл не найден в документе', HttpStatus.NOT_FOUND);
     }
@@ -362,11 +453,28 @@ export class ReportsService {
   // сотрудник биржи — отклонить отправленный или отозвать принятие
   async rejectReport(user, { id }) {
     const report = await this.getReportForUser(user, id);
+    if (isFileReport(report)) return this.withdrawFileReport(user, report);
     const allowed = isStaff(user)
       ? [REPORT_STATUS.SENT, REPORT_STATUS.ACCEPTED, REPORT_STATUS.SIGNED]
       : [REPORT_STATUS.SENT, REPORT_STATUS.SIGNED];
     this.assertStatus(report, allowed, 'Документ в текущем статусе нельзя отклонить');
     return this.updateReportStatus(report.id, REPORT_STATUS.REJECTED);
+  }
+
+  // Файловый отчёт загрузила биржа, эмитенту возвращать нечего: отзыв снимает
+  // публикацию и возвращает документ сотрудникам на обработку
+  private async withdrawFileReport(user, report: Report) {
+    if (!isStaff(user)) {
+      throw new ForbiddenException('Документ загружен биржей, отклонить его нельзя');
+    }
+    this.assertStatus(
+      report,
+      [REPORT_STATUS.ACCEPTED],
+      'Документ ещё не опубликован: измените или удалите его',
+    );
+    report.statusId = REPORT_STATUS.SENT;
+    report.confirm_date = null;
+    return report.save();
   }
 
   // Публичный просмотр: принятый документ доступен всем,
@@ -453,11 +561,14 @@ export class ReportsService {
     const reportWhere: any = {};
     if (isAdmin) {
       reportWhere.statusId = report_status;
-      reportWhere.typeId = report_types;
+      // Файловые отчёты видны всем сотрудникам биржи, даже если Приложение 2-1
+      // не входит в типы роли (у модератора — только листинговые)
+      reportWhere[Op.or] = [{ typeId: report_types }, isFileReportLiteral()];
       if (Number.isInteger(parsedCompanyId) && parsedCompanyId > 0) {
         reportWhere.companyId = parsedCompanyId;
       }
       if (Number.isInteger(parsedTypeId) && parsedTypeId > 0) {
+        delete reportWhere[Op.or];
         reportWhere.typeId = parsedTypeId;
       }
       if (hasStatusFilter) {
@@ -517,6 +628,7 @@ export class ReportsService {
       attributes: {
         exclude: ['content', 'createdAt'],
         include: [
+          [isFileReportLiteral(), 'is_file'],
           // Период и год отчётного периода (Приложение 2-1: period/year,
           // листинговый отчёт: listing_period/listing_year) — для списка,
           // без выгрузки всего content
@@ -631,7 +743,8 @@ export class ReportsService {
         report.send_date = new Date();
       }
       if (status == 4) {
-        report.confirm_date = new Date();
+        // У файлового отчёта дату публикации выбирает сотрудник биржи
+        report.confirm_date = publicationDateOf(report) ?? new Date();
       }
       if (status == 3) {
         report.send_date = null;
@@ -665,7 +778,10 @@ export class ReportsService {
     const report = await this.getReportForUser(user, reportId);
     this.assertStatus(
       report,
-      REMOVABLE_STATUSES,
+      // Файловый отчёт не бывает черновиком: удаляем до публикации
+      isFileReport(report) && isAdmin(user)
+        ? [...REMOVABLE_STATUSES, REPORT_STATUS.SENT]
+        : REMOVABLE_STATUSES,
       'Документ в текущем статусе нельзя удалить',
     );
     const files = [...this.attachedFiles(report.content).keys()];

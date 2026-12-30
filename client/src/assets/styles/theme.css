@@ -2230,3 +2230,47 @@ body {
     display: none;
   }
 }
+
+/* Приложение 2-1, загруженное файлом */
+.file-report__link.ant-btn {
+  margin: 16px 0;
+  padding-left: 0;
+}
+
+.file-report__preview {
+  display: block;
+  width: 100%;
+  height: 230mm;
+  border: 1px solid var(--border);
+}
+
+@media print {
+  .file-report__preview {
+    display: none;
+  }
+}
+
+/* Поле даты — той же высоты и вида, что и списки рядом */
+.file-report-form .ant-picker {
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 6px;
+}
+
+.file-report-form .ant-picker-input > input {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.file-report-form .ant-picker:hover,
+.file-report-form .ant-picker-focused {
+  border-color: var(--brand);
+}
+
+.file-report-form .ant-picker-focused {
+  box-shadow: 0 0 0 2px rgba(87, 182, 192, 0.18);
+}
+
+.file-report-form .ant-form-item-extra {
+  padding-top: 8px;
+}

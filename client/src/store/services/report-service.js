@@ -20,6 +20,18 @@ const companyApi = api.injectEndpoints({
         { type: "ReportById", id: arg.reportId },
       ],
     }),
+    // «Приложение 2-1 (Файл)»: без reportId — создание, с ним — изменение
+    saveFileReport: builder.mutation({
+      query: ({ reportId, body }) => ({
+        url: reportId ? `reports/file-report/${reportId}` : "reports/file-report",
+        method: reportId ? "PUT" : "POST",
+        body,
+      }),
+      invalidatesTags: (result, error, { reportId }) => [
+        "Reports",
+        { type: "ReportById", id: reportId },
+      ],
+    }),
     updateReportCompanyId: builder.mutation({
       query: (data) => ({
         url: "reports/company",
@@ -155,6 +167,7 @@ export const {
   useRemoveReportFileMutation,
   useCreateReportMutation,
   useUpdateReportMutation,
+  useSaveFileReportMutation,
   useSendReportMutation,
   useRemoveReportMutation,
   useRejectReportMutation,
