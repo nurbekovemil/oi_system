@@ -236,6 +236,7 @@ export class ReportsService {
       if (existing) {
         existing.companyId = companyId;
         existing.content = content;
+        existing.send_date = publicationDateOf(existing);
         if (Number(existing.statusId) === REPORT_STATUS.ACCEPTED) {
           existing.confirm_date = publicationDateOf(existing);
         }
@@ -247,7 +248,8 @@ export class ReportsService {
           userId: user.userId,
           companyId,
           statusId: REPORT_STATUS.SENT,
-          send_date: new Date(),
+          // Дата отправки совпадает с выбранной датой публикации
+          send_date: publicationDateOf({ content }),
           content,
         } as any);
         id = report.id;
@@ -744,7 +746,9 @@ export class ReportsService {
       }
       if (status == 4) {
         // У файлового отчёта дату публикации выбирает сотрудник биржи
-        report.confirm_date = publicationDateOf(report) ?? new Date();
+        const publicationDate = publicationDateOf(report);
+        report.confirm_date = publicationDate ?? new Date();
+        if (publicationDate) report.send_date = publicationDate;
       }
       if (status == 3) {
         report.send_date = null;

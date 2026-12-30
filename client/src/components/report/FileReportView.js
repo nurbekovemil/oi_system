@@ -12,15 +12,17 @@ const FileReportView = ({ content }) => {
 
   return (
     <div className="file-report">
-      <ViewField
-        label="Период отчета"
-        value={period == 5 ? "Годовой отчет" : `${period} квартал`}
-      />
-      <ViewField label="Год" value={year} />
-      <ViewField
-        label="Дата публикации"
-        value={moment(publication_date, "YYYY-MM-DD").format("DD.MM.YYYY")}
-      />
+      <div className="file-report__grid">
+        <ViewField
+          label="Период отчета"
+          value={period == 5 ? "Годовой отчет" : `${period} квартал`}
+        />
+        <ViewField label="Год" value={year} />
+        <ViewField
+          label="Дата публикации"
+          value={moment(publication_date, "YYYY-MM-DD").format("DD.MM.YYYY")}
+        />
+      </div>
       {file && (
         <>
           <Button

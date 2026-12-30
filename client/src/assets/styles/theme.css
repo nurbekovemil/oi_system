@@ -2274,3 +2274,19 @@ body {
 .file-report-form .ant-form-item-extra {
   padding-top: 8px;
 }
+
+/* Период, год и дата публикации — в один ряд, на телефоне столбиком */
+.file-report__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.file-report__grid .rv-value {
+  font-weight: 500;
+}
+
+@media screen and (max-width: 575px) {
+  .file-report__grid {
+    grid-template-columns: 1fr;
+  }
+}
