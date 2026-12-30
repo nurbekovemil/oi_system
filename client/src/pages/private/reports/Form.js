@@ -100,6 +100,10 @@ const ReportForm = () => {
 
   // Приложение 2-1, загруженное файлом: таблиц нет, меняется в своей форме
   const isFile = isFileReport(dataReportById?.content);
+  // Дата отправки у него — выбранная дата публикации
+  const sendDate = isFile
+    ? dataReportById.content.publication_date
+    : dataReportById?.send_date;
   useEffect(() => {
     if (isFile && formType !== "view") {
       navigate(`${FILE_REPORT_PATH}/${reportId}`, { replace: true });
@@ -454,8 +458,8 @@ const ReportForm = () => {
             {dataReportById?.company?.name && (
               <span>{dataReportById.company.name}</span>
             )}
-            {dataReportById?.send_date && (
-              <span>Отправлен {formatDisplayDate(dataReportById.send_date)}</span>
+            {sendDate && (
+              <span>Отправлен {formatDisplayDate(sendDate)}</span>
             )}
             {dataReportById?.confirm_date && (
               <span>Принят {formatDisplayDate(dataReportById.confirm_date)}</span>
